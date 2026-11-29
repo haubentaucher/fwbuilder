@@ -282,9 +282,9 @@ PY_MANGLE_TAG
 # The nft_counter rule option adds the native counter statement exactly
 # where it was enabled: the filter verdict, the nat translation and the
 # mangle tag row. Every other rule must stay free of counter statements.
-# Direction "Both" rules fan out over several chains, so the check does
-# not pin the row count; every counter row must belong to one of the
-# three enabled rules instead.
+# Direction "Both" rules fan out over several chains, and the logging
+# deny compiles into its own chain: the jump dispatches, the log row and
+# the drop row inside RULE_N are all legitimate counter rows here.
 check_rule_counter() {
     local name=$1
     if ! check_positive "$name" 4 'counter drop' 'counter snat to' 'counter meta mark set'; then
@@ -299,6 +299,8 @@ counter = [line for line in lines if 'counter' in line]
 if not counter:
     sys.exit('FAIL: no counter rows at all')
 expected = (
+    ('add rule ip filter ', 'counter jump RULE_'),
+    ('add rule ip filter ', 'counter log'),
     ('add rule ip filter ', 'counter drop'),
     ('add rule ip nat ', 'counter snat to'),
     ('add rule ip mangle ', 'counter meta mark set'),

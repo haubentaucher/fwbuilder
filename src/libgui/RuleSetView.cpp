@@ -753,7 +753,7 @@ void RuleSetView::addColumnRelatedMenu(QMenu *menu, const QModelIndex &index,
                 (md->getRuleSet()->getTypeName() == Policy::TYPENAME ||
                  md->getRuleSet()->getTypeName() == NAT::TYPENAME))
             {
-                menu->addAction( QIcon(LoadPixmap(":/Icons/Blank/icon")),
+                menu->addAction( QIcon(LoadPixmap(":/Icons/Accounting/icon")),
                                   tr("Counter On"),
                                   this, SLOT( changeCounterToOn() ));
                 menu->addAction( QIcon(LoadPixmap(":/Icons/Blank/icon")),
