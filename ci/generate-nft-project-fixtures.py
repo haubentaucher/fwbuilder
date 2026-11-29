@@ -615,6 +615,16 @@ def _add_rule_option(rule, name, value):
     ET.SubElement(opts, tag('Option'), {'name': name}).text = value
 
 
+def _set_fw_option(fw, name, value):
+    """Set one firewall option, replacing an existing value."""
+    opts = only(fw, './' + tag('FirewallOptions'))
+    found = opts.findall("./%s[@name='%s']" % (tag('Option'), name))
+    if len(found) > 1:
+        raise ValueError('duplicate firewall option ' + name)
+    opt = found[0] if found else ET.SubElement(opts, tag('Option'), {'name': name})
+    opt.text = value
+
+
 def _add_tag_service(root, service_id, tagcode, comment):
     group = only(root, ".//%s[@id='id1565X1251']" % tag('ServiceGroup'))
     if group.get('name') != 'TagServices':
@@ -718,6 +728,33 @@ def case_counter_all(tree):
     opt = existing[0] if existing else ET.SubElement(
         opts, tag('Option'), {'name': 'nft_counter_all'})
     opt.text = 'True'
+
+
+def case_log_plain(tree):
+    """Plain "use LOG" logging must stay a kernel log statement.
+
+    Regression test: the native nftables printer appended ulog_nlgroup to
+    every log statement, so even with "use LOG" selected the compiled
+    rule became an NFLOG one ("log group 1") and the records never
+    reached the kernel log. The baseline fixture carries use_ULOG=False
+    together with ulog_nlgroup=1, exactly this combination; both values
+    are set explicitly to keep the fixture deterministic.
+    """
+    _, fw, _, _ = prepare(tree)
+    _set_fw_option(fw, 'use_ULOG', 'False')
+    _set_fw_option(fw, 'ulog_nlgroup', '1')
+
+
+def case_log_nflog(tree):
+    """The "use ULOG" switch compiles NFLOG rows with the netlink group.
+
+    With use_ULOG the log statement carries the NFLOG group taken from
+    nflog_group/ulog_nlgroup; a userspace consumer such as ulogd2
+    receives the records instead of the kernel log.
+    """
+    _, fw, _, _ = prepare(tree)
+    _set_fw_option(fw, 'use_ULOG', 'True')
+    _set_fw_option(fw, 'ulog_nlgroup', '1')
 
 
 def case_mark_match(tree):
@@ -1836,6 +1873,8 @@ CASES = {
     'mangle-tag': case_mangle_tag,
     'rule-counter': case_rule_counter,
     'counter-all': case_counter_all,
+    'log-plain': case_log_plain,
+    'log-nflog': case_log_nflog,
     'mark-match': case_mark_match,
     'mangle-classify': case_mangle_classify,
     'routing-table': case_routing_table,

@@ -875,10 +875,18 @@ string PolicyCompiler_nft::PrintRule::_printLogParameters(PolicyRule *rule)
     FWOptions *ruleopt = (rule!=nullptr) ? 
         rule->getOptionsObject() : compiler->getCachedFwOpt();
 
-    string group = ruleopt->getStr("nflog_group");
-    if (group.empty()) group = compiler->getCachedFwOpt()->getStr("ulog_nlgroup");
-    if (!group.empty())
-        str << " group " << group;
+    // The netlink group is an NFLOG/ULOG parameter, exactly as in the
+    // iptables backend: with "use LOG" the statement must stay a plain
+    // kernel log. The dialog saves ulog_nlgroup even then, and "group"
+    // would silently turn the log statement into an NFLOG one, so the
+    // records never reach the kernel log or the syslog daemon.
+    if (compiler->getCachedFwOpt()->getBool("use_ULOG"))
+    {
+        string group = ruleopt->getStr("nflog_group");
+        if (group.empty()) group = compiler->getCachedFwOpt()->getStr("ulog_nlgroup");
+        if (!group.empty())
+            str << " group " << group;
+    }
 
     string prefix = ruleopt->getStr("log_prefix");
     if (prefix.empty()) prefix = compiler->getCachedFwOpt()->getStr("log_prefix");

@@ -344,6 +344,53 @@ print('PASS: nft_counter_all counts every user rule')
 PY_COUNTER_ALL
 }
 
+# "use LOG" must compile a plain log statement: ulog_nlgroup stays
+# unused, so the log records reach the kernel log and the syslog
+# daemon. Regression: the printer used to append "group 1" even here,
+# silently turning every log row into an NFLOG one.
+check_log_plain() {
+    local name=$1
+    if ! check_positive "$name" 4 'log prefix'; then
+        return 1
+    fi
+    python3 - "$work/$name.ruleset.nft" <<'PY_LOG_PLAIN'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+rows = [line for line in lines if line.startswith('add rule ip ')]
+for line in rows:
+    if ' group ' in line:
+        sys.exit('FAIL: use LOG compiled an NFLOG group: ' + line)
+    if ' log ' in line and 'log prefix' not in line:
+        sys.exit('FAIL: log row without prefix: ' + line)
+print('PASS: use LOG compiles plain log statements')
+PY_LOG_PLAIN
+}
+
+# "use ULOG" instead compiles NFLOG rows carrying the netlink group,
+# so a userspace consumer such as ulogd2 receives the records.
+check_log_nflog() {
+    local name=$1
+    if ! check_positive "$name" 4 'log group 1'; then
+        return 1
+    fi
+    python3 - "$work/$name.ruleset.nft" <<'PY_LOG_NFLOG'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+log_rows = [line for line in lines
+            if line.startswith('add rule ip ') and ' log ' in line]
+if not log_rows:
+    sys.exit('FAIL: no log rows at all')
+for line in log_rows:
+    if ' group ' not in line:
+        sys.exit('FAIL: use ULOG log row without NFLOG group: ' + line)
+print('PASS: use ULOG compiles NFLOG group rows')
+PY_LOG_NFLOG
+}
+
 # Matching a TagService only reads the mark: flat filter rows, and the
 # compiled script must not declare a mangle table at all.
 check_mark_match() {
@@ -1369,6 +1416,8 @@ run_case nat-masquerade check_nat_masquerade nat-masquerade
 run_case mangle-tag check_mangle_tag mangle-tag
 run_case rule-counter check_rule_counter rule-counter
 run_case counter-all check_counter_all counter-all
+run_case log-plain check_log_plain log-plain
+run_case log-nflog check_log_nflog log-nflog
 run_case mark-match check_mark_match mark-match
 run_case mangle-classify check_mangle_classify mangle-classify
 run_case routing-table check_routing_table
