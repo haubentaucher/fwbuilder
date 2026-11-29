@@ -1628,14 +1628,18 @@ bool  PolicyCompiler_nft::PrintRule::processNext()
 }
 
 // Per-rule packet/byte counters. The rule options dialog exposes this
-// as the nft_counter switch ("Counter off"/"Counter on"); an enabled
-// rule carries the nftables counter statement right before its verdict,
-// log or mark statement, the usual nft ordering (e.g. "limit rate ...
-// counter ... drop"). An ordinary statement, so it composes freely.
+// as the nft_counter switch ("Counter off"/"Counter on"); the firewall
+// option nft_counter_all ("Activate counters in all rules") counts
+// every compiled rule regardless, like log_all does for logging.
+// An enabled rule carries the nftables counter statement right before
+// its verdict, log or mark statement, the usual nft ordering (e.g.
+// "limit rate ... counter ... drop"). An ordinary statement, so it
+// composes freely.
 string PolicyCompiler_nft::PrintRule::_printCounter(PolicyRule *rule)
 {
     FWOptions *ruleopt = rule->getOptionsObject();
-    if (ruleopt != nullptr && ruleopt->getBool("nft_counter"))
+    if ((ruleopt != nullptr && ruleopt->getBool("nft_counter")) ||
+        compiler->getCachedFwOpt()->getBool("nft_counter_all"))
         return " counter";
     return "";
 }

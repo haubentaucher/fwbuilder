@@ -144,6 +144,12 @@ iptAdvancedDialog::iptAdvancedDialog(QWidget *parent,FWObject *o)
     data.registerOption(m_dialog->manageRtTables, fwoptions, "manage_rt_tables");
     if (platform != "nftables") m_dialog->manageRtTables->hide();
 
+    // W4.7: firewall-wide packet/byte counters; the nftables compilers
+    // add the native counter statement to every rule, like log_all does
+    // for logging. Meaningless for iptables, so the box is hidden there.
+    data.registerOption(m_dialog->counterAll, fwoptions, "nft_counter_all");
+    if (platform != "nftables") m_dialog->counterAll->hide();
+
 
     data.registerOption(m_dialog->mgmt_ssh, fwoptions, "mgmt_ssh");
     data.registerOption(m_dialog->mgmt_addr, fwoptions, "mgmt_addr");

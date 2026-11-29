@@ -501,6 +501,16 @@ the generated commands use the numeric table ids.</string>
            </property>
           </widget>
          </item>
+         <item row="9" column="0" colspan="2">
+          <widget class="QCheckBox" name="counterAll">
+           <property name="toolTip">
+            <string>Add the nftables counter statement to every compiled policy, mangle and NAT rule, regardless of the per-rule counter setting. Packet and byte counters per rule can then be read with &quot;nft list ruleset&quot;. Automatic rules of the generated script stay unaffected.</string>
+           </property>
+           <property name="text">
+            <string>Activate counters in all rules (overrides rule options, use for debugging)</string>
+           </property>
+          </widget>
+         </item>
         </layout>
        </item>
        <item row="7" column="0" colspan="2">

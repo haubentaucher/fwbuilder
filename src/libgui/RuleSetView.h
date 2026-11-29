@@ -195,6 +195,8 @@ public slots:
 
     void changeLogToOn();
     void changeLogToOff();
+    void changeCounterToOn();
+    void changeCounterToOff();
     void negateRE();
     void revealObjectInTree();
     void findWhereUsedSlot();
@@ -313,6 +315,7 @@ private:
     void changeDitection(libfwbuilder::PolicyRule::Direction dir);
     void changeAction(int act);
     void changeLogging(bool flag);
+    void changeCounter(bool flag);
     void configureGroups();
     bool showToolTip(QEvent *event);
     void resizeColumns();

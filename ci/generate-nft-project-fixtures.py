@@ -700,6 +700,26 @@ def case_rule_counter(tree):
     ET.SubElement(natopts, tag('Option'), {'name': 'nft_counter'}).text = '1'
 
 
+def case_counter_all(tree):
+    """The nft_counter_all firewall option counts every compiled rule.
+
+    The firewall-wide switch mirrors log_all: it adds the counter
+    statement to all policy (filter and mangle) and NAT rules,
+    independent of the per-rule nft_counter option. The automatic
+    rules of the generated script come from the configlets and stay
+    free of counters.
+    """
+    _, fw, _, _ = prepare(tree)
+    opts = only(fw, './%s' % tag('FirewallOptions'))
+    existing = opts.findall(
+        "./%s[@name='nft_counter_all']" % tag('Option'))
+    if len(existing) > 1:
+        raise ValueError('duplicate nft_counter_all options')
+    opt = existing[0] if existing else ET.SubElement(
+        opts, tag('Option'), {'name': 'nft_counter_all'})
+    opt.text = 'True'
+
+
 def case_mark_match(tree):
     """A TagService rule element matches packets, it never writes marks.
 
@@ -1815,6 +1835,7 @@ CASES = {
     'nat-masquerade': case_nat_masquerade,
     'mangle-tag': case_mangle_tag,
     'rule-counter': case_rule_counter,
+    'counter-all': case_counter_all,
     'mark-match': case_mark_match,
     'mangle-classify': case_mangle_classify,
     'routing-table': case_routing_table,

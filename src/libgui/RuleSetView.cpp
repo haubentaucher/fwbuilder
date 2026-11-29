@@ -729,6 +729,7 @@ void RuleSetView::addColumnRelatedMenu(QMenu *menu, const QModelIndex &index,
             break;
 
         case ColDesc::Options:
+        {
             menu->addAction( QIcon(LoadPixmap(":/Icons/Options/icon")),
                               tr("Rule Options"),
                               this, SLOT( editSelected() ));
@@ -742,7 +743,25 @@ void RuleSetView::addColumnRelatedMenu(QMenu *menu, const QModelIndex &index,
                                   tr("Logging Off"),
                                   this, SLOT( changeLogToOff() ));
             }
+
+            // Per-rule packet/byte counters: a nftables-only switch on
+            // policy rules (filter and mangle) and NAT rules. It sets
+            // the same nft_counter rule option as the counter combo in
+            // the rule options dialogs.
+            Firewall *cf = md->getFirewall();
+            if (cf != nullptr && cf->getStr("platform") == "nftables" &&
+                (md->getRuleSet()->getTypeName() == Policy::TYPENAME ||
+                 md->getRuleSet()->getTypeName() == NAT::TYPENAME))
+            {
+                menu->addAction( QIcon(LoadPixmap(":/Icons/Blank/icon")),
+                                  tr("Counter On"),
+                                  this, SLOT( changeCounterToOn() ));
+                menu->addAction( QIcon(LoadPixmap(":/Icons/Blank/icon")),
+                                  tr("Counter Off"),
+                                  this, SLOT( changeCounterToOff() ));
+            }
             break;
+        }
         case ColDesc::Object:
         case ColDesc::Time:
             {
@@ -2040,6 +2059,45 @@ void RuleSetView::changeLogToOn()
 void RuleSetView::changeLogToOff()
 {
     changeLogging(false);
+}
+
+void RuleSetView::changeCounterToOn()
+{
+    changeCounter(true);
+}
+
+void RuleSetView::changeCounterToOff()
+{
+    changeCounter(false);
+}
+
+// Sets the nft_counter rule option for the current rule. Works for both
+// PolicyRule (filter and mangle rule sets) and NATRule, matching the
+// counter combo in the rule options dialogs.
+void RuleSetView::changeCounter(bool flag)
+{
+    RuleSetModel* md = ((RuleSetModel*)model());
+    if (!canChange(md)) return;
+
+    QModelIndex index = currentIndex();
+    if (!index.isValid()) return;
+    RuleNode *node = md->nodeFromIndex(index);
+    if (node->type != RuleNode::Rule) return;
+
+    Rule *rule = Rule::cast( node->rule );
+    FWOptions *ropt = rule->getOptionsObject();
+    if (ropt == nullptr) return;
+
+    if (ropt->getBool("nft_counter") == flag) return;
+
+    FWCmdRuleChange* cmd = new FWCmdRuleChange(
+        project,  md->getRuleSet(), rule, tr("Change counter"));
+    Rule* newState = Rule::cast(cmd->getNewState());
+    // write the same "0"/"1" representation as the counter combo in the
+    // rule options dialogs, so both show the same state afterwards
+    newState->getOptionsObject()->setStr("nft_counter", flag ? "1" : "0");
+
+    project->undoStack->push(cmd);
 }
 
 void RuleSetView::changeLogging(bool flag)

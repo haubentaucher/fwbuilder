@@ -800,14 +800,17 @@ NATCompiler_nft::PrintRule::PrintRule(const std::string &name) :
 }
 
 // Per-rule packet/byte counters. The rule options dialog exposes this
-// as the nft_counter switch ("Counter off"/"Counter on"); an enabled
-// rule carries the nftables counter statement between its matches and
-// the translation/verdict statement, so every translated packet and
-// byte is counted.
+// as the nft_counter switch ("Counter off"/"Counter on"); the firewall
+// option nft_counter_all ("Activate counters in all rules") counts
+// every compiled rule regardless, like log_all does for logging.
+// An enabled rule carries the nftables counter statement between its
+// matches and the translation/verdict statement, so every translated
+// packet and byte is counted.
 string NATCompiler_nft::PrintRule::_printCounter(NATRule *rule)
 {
     FWOptions *ruleopt = rule->getOptionsObject();
-    if (ruleopt != nullptr && ruleopt->getBool("nft_counter"))
+    if ((ruleopt != nullptr && ruleopt->getBool("nft_counter")) ||
+        compiler->getCachedFwOpt()->getBool("nft_counter_all"))
         return " counter ";
     return "";
 }

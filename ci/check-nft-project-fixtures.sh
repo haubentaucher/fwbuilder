@@ -311,6 +311,37 @@ print('PASS: nft_counter adds native counter rows to filter, nat and mangle')
 PY_RULE_COUNTER
 }
 
+# The nft_counter_all firewall option counts every compiled user rule:
+# all NAT rows and every filter drop carry the counter statement. The
+# automatic accept rules come from the configlets without one.
+check_counter_all() {
+    local name=$1
+    if ! check_positive "$name" 4 'counter drop' 'counter accept' 'counter snat to'; then
+        return 1
+    fi
+    python3 - "$work/$name.ruleset.nft" <<'PY_COUNTER_ALL'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+nat_rows = [line for line in lines if line.startswith('add rule ip nat ')]
+if not nat_rows:
+    sys.exit('FAIL: no nat rows at all')
+for line in nat_rows:
+    if 'counter' not in line:
+        sys.exit('FAIL: nat row without counter: ' + line)
+drop_rows = [line for line in lines
+             if line.startswith('add rule ip filter ')
+             and line.rstrip().endswith('drop')]
+if not drop_rows:
+    sys.exit('FAIL: no filter drop row')
+for line in drop_rows:
+    if 'counter' not in line:
+        sys.exit('FAIL: filter drop row without counter: ' + line)
+print('PASS: nft_counter_all counts every user rule')
+PY_COUNTER_ALL
+}
+
 # Matching a TagService only reads the mark: flat filter rows, and the
 # compiled script must not declare a mangle table at all.
 check_mark_match() {
@@ -1335,6 +1366,7 @@ run_case nat-multi-address-set check_nat_multi_address_set nat-multi-address-set
 run_case nat-masquerade check_nat_masquerade nat-masquerade
 run_case mangle-tag check_mangle_tag mangle-tag
 run_case rule-counter check_rule_counter rule-counter
+run_case counter-all check_counter_all counter-all
 run_case mark-match check_mark_match mark-match
 run_case mangle-classify check_mangle_classify mangle-classify
 run_case routing-table check_routing_table
