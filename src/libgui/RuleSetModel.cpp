@@ -1476,7 +1476,10 @@ QStringList PolicyModel::getRuleOptions(Rule* r) const
 
     if (policyRule->getLogging()) res << "Log";
 
-    if (!policyRule->getOptionsObject()->getStr("counter_name").empty())
+    // legacy iptables counter_name accounting and the native nftables
+    // per-rule counter share the accounting icon ("(counter)" label)
+    if (!policyRule->getOptionsObject()->getStr("counter_name").empty() ||
+        policyRule->getOptionsObject()->getBool("nft_counter"))
         res << "Accounting";
 
     if ( ! isDefaultPolicyRuleOptions(r->getOptionsObject())) res << "Options";
@@ -1673,6 +1676,11 @@ QVariant NatModel::getRuleDataForDisplayRole(const QModelIndex &index, RuleNode*
 QStringList NatModel::getRuleOptions(Rule* r) const
 {
     QStringList res;
+
+    // native nftables per-rule counter, same accounting icon ("(counter)"
+    // label) as in the policy rule options column
+    FWOptions *ropt = r->getOptionsObject();
+    if (ropt != nullptr && ropt->getBool("nft_counter")) res << "Accounting";
 
     if (!isDefaultNATRuleOptions(r->getOptionsObject())) res << "Options";
 
