@@ -49,7 +49,7 @@ bool checkProgress(QTreeWidget *list)
     for(int i=0; i<list->topLevelItemCount(); i++)
     {
         if ( (list->topLevelItem(i)->text(1).toStdString() == "Compiling ...") ||
-             (list->topLevelItem(i)->text(1).toStdString() == "Installing ...") )
+             (list->topLevelItem(i)->text(1).toStdString() == "Installing ...") || (list->topLevelItem(i)->text(1).toStdString() == "Copying ...") || (list->topLevelItem(i)->text(1).toStdString() == "Activating ...") )
             return false;
     }
     return true;

@@ -269,12 +269,14 @@ void instDialog::show(ProjectPanel *proj,
     {
         m_dialog->batchInstFlagFrame->hide();
         setAppropriate(2, false);
-        m_dialog->selectTable->hideColumn(INSTALL_CHECKBOX_COLUMN);
+        m_dialog->selectTable->hideColumn(COPY_CHECKBOX_COLUMN);
+        m_dialog->selectTable->hideColumn(EXECUTE_CHECKBOX_COLUMN);
     } else
     {
         m_dialog->batchInstFlagFrame->show();
         setAppropriate(2, true);
-        m_dialog->selectTable->showColumn(INSTALL_CHECKBOX_COLUMN);
+        m_dialog->selectTable->showColumn(COPY_CHECKBOX_COLUMN);
+        m_dialog->selectTable->showColumn(EXECUTE_CHECKBOX_COLUMN);
     }
 
     m_dialog->detailMCframe->show();
@@ -690,8 +692,9 @@ bool instDialog::checkSSHPathConfiguration(Firewall *fw)
 }
 
 /*
- * "uncheck" checkbox in the "install" column to make sure we do not
- * try to install this firewall. Used in instDialog_compile on failure.
+ * "uncheck" checkboxes in the "copy" and "execute" columns to make sure
+ * we do not try to install this firewall. Used in instDialog_compile on
+ * failure.
  */
 void instDialog::blockInstallForFirewall(Firewall *fw)
 {
@@ -709,7 +712,10 @@ void instDialog::blockInstallForFirewall(Firewall *fw)
         {
             int obj_id = (*i)->data(0, Qt::UserRole).toInt();
             if (obj_id == fw->getId())
-                (*i)->setCheckState(INSTALL_CHECKBOX_COLUMN, Qt::Unchecked);
+            {
+                (*i)->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
+                (*i)->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
+            }
         }
     }
 }

@@ -120,7 +120,7 @@ bool checkProgress(QTreeWidget *list)
     for(int i=0; i<list->topLevelItemCount(); i++)
     {
         if ( (list->topLevelItem(i)->text(1).toStdString() == "Compiling ...") ||
-             (list->topLevelItem(i)->text(1).toStdString() == "Installing ...") )
+             (list->topLevelItem(i)->text(1).toStdString() == "Installing ...") || (list->topLevelItem(i)->text(1).toStdString() == "Copying ...") || (list->topLevelItem(i)->text(1).toStdString() == "Activating ...") )
             return false;
     }
     return true;
@@ -300,6 +300,7 @@ void instDialogInstallTest::testInstall2()
     QTreeWidgetItem *test1item = selectTable->findItems("test1", Qt::MatchExactly | Qt::MatchRecursive, 0).first();
     test1item->setCheckState(1, Qt::Checked);
     test1item->setCheckState(2, Qt::Checked);
+    test1item->setCheckState(3, Qt::Checked);
     QTest::qWait(500);
     next->click();
 
@@ -436,6 +437,7 @@ void instDialogInstallTest::testInstall3()
     QTreeWidgetItem *test1item = selectTable->findItems("test1", Qt::MatchExactly | Qt::MatchRecursive, 0).first();
     test1item->setCheckState(1, Qt::Checked);
     test1item->setCheckState(2, Qt::Checked);
+    test1item->setCheckState(3, Qt::Checked);
     QTest::qWait(500);
     next->click();
 
@@ -560,6 +562,7 @@ void instDialogInstallTest::executeCancelAndStopTests(const QString &button_name
     QTreeWidgetItem *test1item = selectTable->findItems("test1", Qt::MatchExactly | Qt::MatchRecursive, 0).first();
     test1item->setCheckState(1, Qt::Checked);
     test1item->setCheckState(2, Qt::Checked);
+    test1item->setCheckState(3, Qt::Checked);
     QTest::qWait(500);
     next->click();
 

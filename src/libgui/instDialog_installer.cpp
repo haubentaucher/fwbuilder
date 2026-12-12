@@ -61,6 +61,23 @@ bool instDialog::runInstaller(Firewall *fw, bool installing_many_firewalls)
     cnf.fwobj = fw;
     cnf.maddr = "";
 
+    // The install phase is split into "copy generated files to the
+    // device" and "activate the policy on the device". Both flags come
+    // from the checkbox columns of the selection table and are stored
+    // in cnf for FirewallInstallerUnx::packInstallJobsList().
+    cnf.copy_files = copy_fw_ids.count(fw->getId()) > 0;
+    cnf.activate_policy = activate_fw_ids.count(fw->getId()) > 0;
+
+    if (!cnf.copy_files && !cnf.activate_policy)
+    {
+        // Nothing left to do for this firewall, for example because
+        // compilation failed and blockInstallForFirewall() unchecked
+        // both columns afterwards.
+        this->opCancelled(fw);
+        QTimer::singleShot( 0, this, SLOT(mainLoopInstall()));
+        return false;
+    }
+
     if (fwbdebug)
         qDebug() << "instDialog::runInstaller: built-in installer"
                  << fw->getName().c_str()
@@ -84,10 +101,29 @@ bool instDialog::runInstaller(Firewall *fw, bool installing_many_firewalls)
 
     if (checkSSHPathConfiguration(fw))
     {
-        setTitle(
-            1,
-            QObject::tr("Installing policy rules on firewall '%1'").
-            arg(QString::fromUtf8(fw->getName().c_str() )));
+        // Both steps need ssh access: copying runs scp, activating
+        // runs the activation command over ssh.
+        QString title;
+        QString op_text;
+
+        if (cnf.copy_files && cnf.activate_policy)
+        {
+            title = QObject::tr("Installing policy rules on firewall '%1'").
+                    arg(QString::fromUtf8(fw->getName().c_str()));
+            op_text = tr("Installing ...");
+        } else if (cnf.copy_files)
+        {
+            title = QObject::tr("Copying policy files to firewall '%1'").
+                    arg(QString::fromUtf8(fw->getName().c_str()));
+            op_text = tr("Copying ...");
+        } else
+        {
+            title = QObject::tr("Activating policy on firewall '%1'").
+                    arg(QString::fromUtf8(fw->getName().c_str()));
+            op_text = tr("Activating ...");
+        }
+
+        setTitle(1, title);
 
         currentSearchString = tr("Install firewall: ");
         currentFirewallsBar->setValue(install_list_initial_size -
@@ -101,8 +137,8 @@ bool instDialog::runInstaller(Firewall *fw, bool installing_many_firewalls)
         currentFWLabel->setText(QString::fromUtf8(fw->getName().c_str()));
         m_dialog->fwWorkList->scrollToItem(item);
         setInProcessState(item);
-        item->setText(1, tr("Installing ..."));
-        currentLabel->setText(tr("Installing ..."));
+        item->setText(1, op_text);
+        currentLabel->setText(op_text);
 
         qApp->processEvents();
 
@@ -192,14 +228,26 @@ void instDialog::installerFinished(int ret_code, QProcess::ExitStatus status)
 void instDialog::installerSuccess()
 {
     opSuccess(cnf.fwobj);
-//    project->updateLastInstalledTimestamp(cnf.fwobj);
-    QCoreApplication::postEvent(
-        mw, new updateLastInstalledTimestampEvent(project->db()->getFileName().c_str(),
-                                                  cnf.fwobj->getId()));
+
+    // The "last installed" timestamp means the policy was activated on
+    // the device. Copying files alone must not mark the firewall as
+    // installed, otherwise the execute step would not be preselected
+    // on the next run.
+    if (cnf.activate_policy)
+    {
+        QCoreApplication::postEvent(
+            mw, new updateLastInstalledTimestampEvent(project->db()->getFileName().c_str(),
+                                                      cnf.fwobj->getId()));
+    }
 
     currentProgressBar->setValue(currentProgressBar->maximum());
 
-    addToLog("Firewall policy successfully installed\n");
+    if (cnf.copy_files && cnf.activate_policy)
+        addToLog("Firewall policy successfully installed\n");
+    else if (cnf.copy_files)
+        addToLog("Firewall policy files copied to the firewall\n");
+    else
+        addToLog("Firewall policy successfully activated\n");
 
     QTimer::singleShot( 1000, this, SLOT(mainLoopInstall()));
 }

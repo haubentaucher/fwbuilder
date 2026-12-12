@@ -83,6 +83,14 @@ bool FirewallInstallerUnx::packInstallJobsList(Firewall* fw)
     {
         QString cmd = pis->getCommand().c_str();
         QString args = pis->getArguments().c_str();
+
+        // An external install script always performs the complete
+        // installation, it can not be split into copy and activate.
+        if (!(cnf->copy_files && cnf->activate_policy))
+            inst_dlg->addToLog(QString(
+                "Note: the configured external install script performs "
+                "the complete installation (copy and activation).\n"));
+
         job_list.push_back(
             instJob(RUN_EXTERNAL_SCRIPT, cmd, args));
         inst_dlg->addToLog(QString("Run script %1 %2\n").arg(cmd).arg(args));
@@ -117,23 +125,42 @@ bool FirewallInstallerUnx::packInstallJobsList(Firewall* fw)
     //key: local_file_name  val: remote_file_name
     QMap<QString,QString> all_files;
 
-    // readManifest() modifies cnf !
+    // The manifest is always read, even for activation only: it
+    // determines the remote script name and directory that the
+    // activation command refers to. readManifest() modifies cnf !
     if (readManifest(cnf->script, &all_files))
     {
-        QMap<QString, QString>::iterator it;
-        for (it=all_files.begin(); it!=all_files.end(); ++it)
+        // Copying the generated files to the device is its own step of
+        // the workflow and can be requested without activation.
+        if (cnf->copy_files)
         {
-            QString local_name = it.key();
-            QString remote_name = it.value();
+            if (all_files.size()==0)
+            {
+                QMessageBox::critical(
+                    inst_dlg, "Firewall Builder",
+                    tr("Incorrect manifest format in generated script. "
+                       "Line with \"*\" is missing, can not find any files "
+                       "to copy to the firewall.\n%1").arg(cnf->script),
+                    tr("&Continue"), QString(),QString(),
+                    0, 1 );
+                return false;
+            }
 
-            job_list.push_back(instJob(COPY_FILE, local_name, remote_name));
-            inst_dlg->addToLog(QString("Copy file: %1 --> %2\n")
-                               .arg(local_name)
+            QMap<QString, QString>::iterator it;
+            for (it=all_files.begin(); it!=all_files.end(); ++it)
+            {
+                QString local_name = it.key();
+                QString remote_name = it.value();
+
+                job_list.push_back(instJob(COPY_FILE, local_name, remote_name));
+                inst_dlg->addToLog(QString("Copy file: %1 --> %2\n")
+                                   .arg(local_name)
 #if QT_VERSION < QT_VERSION_CHECK(5, 0, 0)
-                                .arg(remote_name).toAscii().constData());
+                                    .arg(remote_name).toAscii().constData());
 #else
-                                .arg(remote_name).toLatin1().constData());
+                                    .arg(remote_name).toLatin1().constData());
 #endif
+            }
         }
     } else
     {
@@ -141,19 +168,7 @@ bool FirewallInstallerUnx::packInstallJobsList(Firewall* fw)
         return false;
     }
 
-    if (job_list.size()==0)
-    {
-        QMessageBox::critical(
-            inst_dlg, "Firewall Builder",
-            tr("Incorrect manifest format in generated script. "
-               "Line with \"*\" is missing, can not find any files "
-               "to copy to the firewall.\n%1").arg(cnf->script),
-            tr("&Continue"), QString(),QString(),
-            0, 1 );
-        return false;
-    }
-
-    if (cnf->copyFWB)
+    if (cnf->copy_files && cnf->copyFWB)
     {
         QString dest_dir = getDestinationDir(cnf->fwdir);
         QFileInfo fwbfile_base(cnf->fwbfile);
@@ -170,10 +185,18 @@ bool FirewallInstallerUnx::packInstallJobsList(Firewall* fw)
 #endif
     }
 
-    QString cmd = getActivationCmd();
+    // Activating the policy on the device is the second, separate step.
+    // It runs the script at the remote location the copy step filled,
+    // so it can be requested without copying (e.g. activate later what
+    // was copied before).
+    if (cnf->activate_policy)
+    {
+        QString cmd = getActivationCmd();
 
-    job_list.push_back(instJob(ACTIVATE_POLICY, cmd, ""));
-    inst_dlg->addToLog(QString("Run script %1\n").arg(cmd));
+        job_list.push_back(instJob(ACTIVATE_POLICY, cmd, ""));
+        inst_dlg->addToLog(QString("Run script %1\n").arg(cmd));
+    }
+
     inst_dlg->addToLog(QString("\n"));
     return true;
 }

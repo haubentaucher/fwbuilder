@@ -89,5 +89,9 @@ void instConf::clear()
     scpArgs = "";
     putty_session = "";
     fwscript = "";
+
+    // classic combined install unless the dialog requests a split
+    copy_files = true;
+    activate_policy = true;
 }
 

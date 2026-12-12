@@ -77,10 +77,11 @@ enum WizardPageNumber {CHOOSE_OBJECTS=0, COMPILE_INSTALL=1 };
 
 #define FIREWALL_NAME_COLUMN 0
 #define COMPILE_CHECKBOX_COLUMN 1
-#define INSTALL_CHECKBOX_COLUMN 2
-#define LAST_MODIFIED_COLUMN 3
-#define LAST_COMPILED_COLUMN 4
-#define LAST_INSTALLED_COLUMN 5
+#define COPY_CHECKBOX_COLUMN 2
+#define EXECUTE_CHECKBOX_COLUMN 3
+#define LAST_MODIFIED_COLUMN 4
+#define LAST_COMPILED_COLUMN 5
+#define LAST_INSTALLED_COLUMN 6
 
 
 class instDialog : public QDialog, public FakeWizard
@@ -110,6 +111,12 @@ class instDialog : public QDialog, public FakeWizard
     std::list<libfwbuilder::Firewall*>::size_type compile_list_initial_size;
     std::list<libfwbuilder::Firewall*> install_fw_list;
     std::list<libfwbuilder::Firewall*>::size_type install_list_initial_size;
+
+    // The install phase is split into "copy generated files to the
+    // device" and "activate the policy on the device". Both flags are
+    // filled from the checkbox columns when the install phase starts.
+    std::set<int> copy_fw_ids;
+    std::set<int> activate_fw_ids;
     
     std::map<int,QTreeWidgetItem*> opListMapping;
     std::list<QRegExp> error_re;
@@ -174,6 +181,14 @@ class instDialog : public QDialog, public FakeWizard
     QTreeWidgetItem *createTreeItem(QTreeWidgetItem* parent,
                                     libfwbuilder::Firewall *fw);
     void setFlags(QTreeWidgetItem* item);
+
+    // Device identity: firewall configurations that share the address
+    // of the interface marked as "management" belong to the same
+    // physical device. Only one configuration per device may be
+    // selected for copying or execution.
+    QString getManagementAddressString(libfwbuilder::Firewall *fw);
+    void uncheckDeviceConflicts(QTreeWidgetItem *item);
+    void enforceOneConfigPerDevice();
 
     virtual void closeEvent(QCloseEvent *event);
 

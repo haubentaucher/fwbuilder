@@ -53,6 +53,12 @@ class instConf {
     bool      useSCPForRouter; // use scp for cisco ios, pix and hp procurve
     bool      useNXOSSession; // use NXOS Session Manager
 
+    // The install phase is split: copy the generated files to the
+    // device (scp) and/or activate the policy there (ssh). Both default
+    // to true, which is the classic combined install.
+    bool      copy_files;
+    bool      activate_policy;
+
     QString   pgm;
     QString   wdir;
     QString   diff_pgm;

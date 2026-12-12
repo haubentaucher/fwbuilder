@@ -157,7 +157,10 @@ QTreeWidgetItem* instDialog::createTreeItem(QTreeWidgetItem* parent,
 
     // item->setCheckState(COMPILE_CHECKBOX_COLUMN, checkIfNeedToCompile(fw)?Qt::Checked:Qt::Unchecked);
     // if (!compile_only)
-    //     item->setCheckState(INSTALL_CHECKBOX_COLUMN, checkIfNeedToInstall(fw)?Qt::Checked:Qt::Unchecked);
+    // {
+    //     item->setCheckState(COPY_CHECKBOX_COLUMN, checkIfNeedToInstall(fw)?Qt::Checked:Qt::Unchecked);
+    //     item->setCheckState(EXECUTE_CHECKBOX_COLUMN, checkIfNeedToInstall(fw)?Qt::Checked:Qt::Unchecked);
+    // }
 
     return item;
 }
@@ -229,7 +232,7 @@ void instDialog::setFlags(QTreeWidgetItem* item)
         }
     }
 
-    // Real firewalls get checkbox for install
+    // Real firewalls get checkboxes for copy and execute
     if (Firewall::isA(fw))
     {
         bool checked = false;
@@ -246,7 +249,14 @@ void instDialog::setFlags(QTreeWidgetItem* item)
                     checked = true;
                 }
             }
-            item->setCheckState(INSTALL_CHECKBOX_COLUMN,
+            // Install is copy plus execute: preselect both columns
+            // the way the combined install checkbox used to be set.
+            // If several configurations in the table belong to the
+            // same physical device, instDialog::enforceOneConfigPerDevice()
+            // keeps only the first one selected.
+            item->setCheckState(COPY_CHECKBOX_COLUMN,
+                                checked?Qt::Checked:Qt::Unchecked);
+            item->setCheckState(EXECUTE_CHECKBOX_COLUMN,
                                 checked?Qt::Checked:Qt::Unchecked);
 
             // If this platform requires installation only on
@@ -262,7 +272,8 @@ void instDialog::setFlags(QTreeWidgetItem* item)
                 {
                     // Standby
                     item->setText(0, QString("%1 (standby)").arg(txt));
-                    item->setCheckState(INSTALL_CHECKBOX_COLUMN, Qt::Unchecked);
+                    item->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
+                    item->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
                     item->setFlags(Qt::NoItemFlags);
                 }
             }
@@ -651,6 +662,14 @@ void instDialog::fillCompileSelectList()
         m_dialog->warning_space->show();
     }
 
+    // The default checkbox states above preselect both "copy" and
+    // "execute" for every firewall that needs install. When several
+    // firewall configurations in the table belong to the same physical
+    // device (same management address), only the first one may stay
+    // selected.
+    if (!compile_only)
+        enforceOneConfigPerDevice();
+
     creatingTable = false;
 
     for (int i=0; i<m_dialog->selectTable->columnCount(); i++)
@@ -918,14 +937,22 @@ void instDialog::readFromStdout()
 void instDialog::selectAllFirewalls()
 {
     if (fwbdebug) qDebug("instDialog::selectAllFirewalls");
-    setSelectStateAll(INSTALL_CHECKBOX_COLUMN, Qt::Checked);
+    // Suppress the per-click device conflict handling while the whole
+    // table is being checked programmatically, then apply the "one
+    // configuration per device" rule in a single deterministic pass.
+    creatingTable = true;
+    setSelectStateAll(COPY_CHECKBOX_COLUMN, Qt::Checked);
+    setSelectStateAll(EXECUTE_CHECKBOX_COLUMN, Qt::Checked);
     setSelectStateAll(COMPILE_CHECKBOX_COLUMN, Qt::Checked);
+    enforceOneConfigPerDevice();
+    creatingTable = false;
     tableItemChanged(NULL, 0);
 }
 
 void instDialog::deselectAllFirewalls()
 {
-    setSelectStateAll(INSTALL_CHECKBOX_COLUMN, Qt::Unchecked);
+    setSelectStateAll(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
+    setSelectStateAll(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
     setSelectStateAll(COMPILE_CHECKBOX_COLUMN, Qt::Unchecked);
     tableItemChanged(NULL, 0);
 }
@@ -943,8 +970,9 @@ void instDialog::setSelectStateAll(int column, Qt::CheckState select)
         Qt::ItemFlags flags = (*it)->flags();
         if ((flags & Qt::ItemIsUserCheckable) != 0)
         {
-            // firewalls only get checkboxes for install,
-            if (column == INSTALL_CHECKBOX_COLUMN && Firewall::isA(o))
+            // firewalls only get checkboxes for copy and execute,
+            if ((column == COPY_CHECKBOX_COLUMN ||
+                 column == EXECUTE_CHECKBOX_COLUMN) && Firewall::isA(o))
                 (*it)->setCheckState(column, select);
 
             // Cluster gets checkbox for compile.
@@ -1007,14 +1035,21 @@ void instDialog::fillInstallOpList()
 {
     if (fwbdebug) qDebug("instDialog::fillInstallOpList");
     install_fw_list.clear();
+    copy_fw_ids.clear();
+    activate_fw_ids.clear();
     QTreeWidgetItemIterator it(m_dialog->selectTable);
     while (*it)
     {
-        if ((*it)->checkState(INSTALL_CHECKBOX_COLUMN))
+        if ((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked ||
+            (*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
         {
             int obj_id = (*it)->data(0, Qt::UserRole).toInt();
             FWObject *o = project->db()->findInIndex(obj_id);
             install_fw_list.push_back(Firewall::cast(o));
+            if ((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked)
+                copy_fw_ids.insert(obj_id);
+            if ((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
+                activate_fw_ids.insert(obj_id);
             if (fwbdebug)
                 qDebug("fillInstallOpList: Install requested for %s", o->getName().c_str());
         }
@@ -1064,8 +1099,18 @@ void instDialog::findFirewallInCompileLog(QTreeWidgetItem* item)
             QTextDocument::FindBackward);
 }
 
-void instDialog::tableItemChanged(QTreeWidgetItem*, int)
+void instDialog::tableItemChanged(QTreeWidgetItem *item, int column)
 {
+    // When the user checks "copy" or "execute" for one configuration,
+    // make sure no other configuration for the same physical device
+    // (same management address) stays selected for install.
+    if (!creatingTable && item != NULL &&
+        (column == COPY_CHECKBOX_COLUMN || column == EXECUTE_CHECKBOX_COLUMN) &&
+        item->checkState(column) == Qt::Checked)
+    {
+        uncheckDeviceConflicts(item);
+    }
+
     if (!creatingTable)
         setNextEnabled(0, tableHasCheckedItems());
 }
@@ -1076,11 +1121,110 @@ bool instDialog::tableHasCheckedItems()
     while (*it)
     {
         if ((*it)->checkState(COMPILE_CHECKBOX_COLUMN) ||
-            (*it)->checkState(INSTALL_CHECKBOX_COLUMN))
+            (*it)->checkState(COPY_CHECKBOX_COLUMN) ||
+            (*it)->checkState(EXECUTE_CHECKBOX_COLUMN))
             return true;
         ++it;
     }
     return false;
+}
+
+/*
+ * The address of the interface marked as "management" identifies the
+ * physical device a firewall configuration belongs to. Returns an
+ * empty string when the firewall has no management interface with an
+ * address, in which case the device cannot be identified and the
+ * duplicate configuration check does not apply.
+ */
+QString instDialog::getManagementAddressString(Firewall *fw)
+{
+    if (fw == NULL) return QString();
+    const InetAddr *mgmt_addr = fw->getManagementAddress();
+    if (mgmt_addr == NULL) return QString();
+    return QString(mgmt_addr->toString().c_str());
+}
+
+/*
+ * The user just checked "copy" or "execute" on this row. Uncheck both
+ * columns on every other row that describes a configuration for the
+ * same physical device.
+ */
+void instDialog::uncheckDeviceConflicts(QTreeWidgetItem *item)
+{
+    int obj_id = item->data(0, Qt::UserRole).toInt();
+    Firewall *fw = Firewall::cast(project->db()->findInIndex(obj_id));
+    if (fw == NULL) return;
+
+    QString mgmt_addr = getManagementAddressString(fw);
+    if (mgmt_addr.isEmpty()) return;
+
+    QTreeWidgetItemIterator it(m_dialog->selectTable);
+    while (*it)
+    {
+        QTreeWidgetItem *other = *it;
+        ++it;
+        if (other == item) continue;
+
+        int other_id = other->data(0, Qt::UserRole).toInt();
+        Firewall *other_fw = Firewall::cast(project->db()->findInIndex(other_id));
+        if (other_fw == NULL) continue;
+        if (getManagementAddressString(other_fw) != mgmt_addr) continue;
+
+        if (other->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked ||
+            other->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
+        {
+            other->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
+            other->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
+
+            m_dialog->warning_message_1->setText(
+                tr("<b>Multiple firewall configurations for the same device.</b>"));
+            m_dialog->warning_message_2->setText(
+                tr("Firewall '%1' was deselected because it uses management "
+                   "address %2, the same device as firewall '%3'. Only one "
+                   "configuration per device can be selected for copying "
+                   "or execution.")
+                .arg(QString::fromUtf8(other_fw->getName().c_str()))
+                .arg(mgmt_addr)
+                .arg(QString::fromUtf8(fw->getName().c_str())));
+            m_dialog->warning_space->show();
+        }
+    }
+}
+
+/*
+ * Full deterministic pass over the table: among all configurations
+ * selected for install (copy or execute), keep only the first one per
+ * physical device. Used after the table has been populated or checked
+ * programmatically, where "first" is the order of the rows in the
+ * table.
+ */
+void instDialog::enforceOneConfigPerDevice()
+{
+    std::set<QString> seen_devices;
+    QTreeWidgetItemIterator it(m_dialog->selectTable);
+    while (*it)
+    {
+        QTreeWidgetItem *item = *it;
+        ++it;
+
+        int obj_id = item->data(0, Qt::UserRole).toInt();
+        Firewall *fw = Firewall::cast(project->db()->findInIndex(obj_id));
+        if (fw == NULL) continue;
+
+        if (item->checkState(COPY_CHECKBOX_COLUMN) != Qt::Checked &&
+            item->checkState(EXECUTE_CHECKBOX_COLUMN) != Qt::Checked)
+            continue;
+
+        QString mgmt_addr = getManagementAddressString(fw);
+        if (mgmt_addr.isEmpty()) continue;
+
+        if (seen_devices.find(mgmt_addr) != seen_devices.end())
+        {
+            item->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
+            item->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
+        } else
+            seen_devices.insert(mgmt_addr);
+    }
 }
 
 /*

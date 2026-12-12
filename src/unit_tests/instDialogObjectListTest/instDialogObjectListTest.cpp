@@ -100,7 +100,8 @@ using namespace libfwbuilder;
 
 
 #define COMPILE_CHECKBOX_COLUMN 1
-#define INSTALL_CHECKBOX_COLUMN 2
+#define COPY_CHECKBOX_COLUMN 2
+#define EXECUTE_CHECKBOX_COLUMN 3
 
 
 void instDialogObjectListTest::initTestCase()
@@ -217,6 +218,12 @@ void instDialogObjectListTest::verifyInstallCheckboxes(QTreeWidget *table,
     if (items != -1)
         Q_ASSERT(table->topLevelItemCount() == items);
 
+    // test1, test2, test3 and test4 all use management address
+    // 192.168.1.1, so they are configurations for the same physical
+    // device. Only one of them may stay selected for copy and
+    // execute; that is the first one in table order, the cluster
+    // member test3.
+    int selected = 0;
 
     QTreeWidgetItemIterator it(table, QTreeWidgetItemIterator::Enabled);
     while (*it)
@@ -224,35 +231,32 @@ void instDialogObjectListTest::verifyInstallCheckboxes(QTreeWidget *table,
         if ((*it)->text(0) == "cluster1")
         {
             QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(INSTALL_CHECKBOX_COLUMN) == Qt::Unchecked);
-        }
-
-        if ((*it)->text(0) == "test1")
-        {
-            QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(INSTALL_CHECKBOX_COLUMN) == Qt::Checked);
-        }
-
-        if ((*it)->text(0) == "test2")
-        {
-            QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(INSTALL_CHECKBOX_COLUMN) == Qt::Checked);
+            QVERIFY((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Unchecked);
+            QVERIFY((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Unchecked);
         }
 
         if ((*it)->text(0) == "test3")
         {
             QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(INSTALL_CHECKBOX_COLUMN) == Qt::Checked);
+            QVERIFY((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked);
+            QVERIFY((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked);
         }
 
-        if ((*it)->text(0) == "test4")
+        if ((*it)->text(0) == "test1" || (*it)->text(0) == "test2" ||
+            (*it)->text(0) == "test4")
         {
             QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(INSTALL_CHECKBOX_COLUMN) == Qt::Checked);
+            QVERIFY((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Unchecked);
+            QVERIFY((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Unchecked);
         }
+
+        if ((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked)
+            selected++;
 
         it++;
     }
+
+    QVERIFY(selected == 1);
 }
 
 QPoint findItemPos(ObjectTreeViewItem *item, ObjectTreeView *tree)
@@ -346,7 +350,8 @@ void instDialogObjectListTest::test_compile_1()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 3);
 
     QTest::qWait(100);
@@ -377,7 +382,8 @@ void instDialogObjectListTest::test_compile_2()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 3);
 
     QTest::qWait(100);
@@ -407,7 +413,8 @@ void instDialogObjectListTest::test_compile_3()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     QVERIFY(table->topLevelItemCount() == 1);
     verifyCompileCheckboxes(table, 1);
 
@@ -437,7 +444,8 @@ void instDialogObjectListTest::test_compile_4()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 1);
 
     QTest::qWait(100);
@@ -471,7 +479,8 @@ void instDialogObjectListTest::test_compile_5()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 1);
 
     QTest::qWait(100);
@@ -504,7 +513,8 @@ void instDialogObjectListTest::test_compile_6()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 1);
 
     QTest::qWait(100);
@@ -543,7 +553,8 @@ void instDialogObjectListTest::test_compile_7()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 2);
 
     QTest::qWait(100);
@@ -569,7 +580,8 @@ void instDialogObjectListTest::test_install_1()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == false);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == false);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == false);
     verifyCompileCheckboxes(table, 3);
     verifyInstallCheckboxes(table, 3);
 
@@ -621,7 +633,8 @@ void instDialogObjectListTest::test_actually_compile_1()
     QTreeWidget *table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes(table, 2);
 
     QTest::qWait(100);
@@ -658,7 +671,8 @@ void instDialogObjectListTest::test_actually_compile_1()
     table = dlg->findChild<QTreeWidget*>("selectTable");
     QVERIFY(table != NULL);
     QVERIFY(table->isColumnHidden(COMPILE_CHECKBOX_COLUMN) == false);
-    QVERIFY(table->isColumnHidden(INSTALL_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(COPY_CHECKBOX_COLUMN) == true);
+    QVERIFY(table->isColumnHidden(EXECUTE_CHECKBOX_COLUMN) == true);
     verifyCompileCheckboxes_2(table);
 
     dlg->findChild<QPushButton*>("cancelButton")->click();

@@ -227,7 +227,12 @@
               </column>
               <column>
                <property name="text">
-                <string>Install</string>
+                <string>Copy</string>
+               </property>
+              </column>
+              <column>
+               <property name="text">
+                <string>Execute</string>
                </property>
               </column>
               <column>
