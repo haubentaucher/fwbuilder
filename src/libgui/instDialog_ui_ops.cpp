@@ -252,8 +252,9 @@ void instDialog::setFlags(QTreeWidgetItem* item)
             // Install is copy plus execute: preselect both columns
             // the way the combined install checkbox used to be set.
             // If several configurations in the table belong to the
-            // same physical device, instDialog::enforceOneConfigPerDevice()
-            // keeps only the first one selected.
+            // same physical device, instDialog::enforceOneExecutePerDevice()
+            // keeps only the first one marked for execution; copying
+            // stays selected for all of them.
             item->setCheckState(COPY_CHECKBOX_COLUMN,
                                 checked?Qt::Checked:Qt::Unchecked);
             item->setCheckState(EXECUTE_CHECKBOX_COLUMN,
@@ -663,12 +664,13 @@ void instDialog::fillCompileSelectList()
     }
 
     // The default checkbox states above preselect both "copy" and
-    // "execute" for every firewall that needs install. When several
-    // firewall configurations in the table belong to the same physical
-    // device (same management address), only the first one may stay
-    // selected.
+    // "execute" for every firewall that needs install. Copying several
+    // configurations of the same device is allowed, so only the
+    // "execute" column is deduplicated: when several configurations in
+    // the table share one management address, only the first one stays
+    // marked for execution.
     if (!compile_only)
-        enforceOneConfigPerDevice();
+        enforceOneExecutePerDevice();
 
     creatingTable = false;
 
@@ -937,14 +939,15 @@ void instDialog::readFromStdout()
 void instDialog::selectAllFirewalls()
 {
     if (fwbdebug) qDebug("instDialog::selectAllFirewalls");
-    // Suppress the per-click device conflict handling while the whole
-    // table is being checked programmatically, then apply the "one
+    // Suppress the per-click conflict handling while the whole table is
+    // being checked programmatically, then apply the "one executable
     // configuration per device" rule in a single deterministic pass.
+    // Copying several configurations of one device stays allowed.
     creatingTable = true;
     setSelectStateAll(COPY_CHECKBOX_COLUMN, Qt::Checked);
     setSelectStateAll(EXECUTE_CHECKBOX_COLUMN, Qt::Checked);
     setSelectStateAll(COMPILE_CHECKBOX_COLUMN, Qt::Checked);
-    enforceOneConfigPerDevice();
+    enforceOneExecutePerDevice();
     creatingTable = false;
     tableItemChanged(NULL, 0);
 }
@@ -1101,14 +1104,15 @@ void instDialog::findFirewallInCompileLog(QTreeWidgetItem* item)
 
 void instDialog::tableItemChanged(QTreeWidgetItem *item, int column)
 {
-    // When the user checks "copy" or "execute" for one configuration,
+    // Several configurations of the same device may be selected for
+    // copying, but when the user marks one configuration for execution,
     // make sure no other configuration for the same physical device
-    // (same management address) stays selected for install.
+    // (same management address) stays marked for execution.
     if (!creatingTable && item != NULL &&
-        (column == COPY_CHECKBOX_COLUMN || column == EXECUTE_CHECKBOX_COLUMN) &&
+        column == EXECUTE_CHECKBOX_COLUMN &&
         item->checkState(column) == Qt::Checked)
     {
-        uncheckDeviceConflicts(item);
+        uncheckExecuteConflicts(item);
     }
 
     if (!creatingTable)
@@ -1145,11 +1149,13 @@ QString instDialog::getManagementAddressString(Firewall *fw)
 }
 
 /*
- * The user just checked "copy" or "execute" on this row. Uncheck both
- * columns on every other row that describes a configuration for the
- * same physical device.
+ * The user just checked "execute" on this row. Uncheck the "execute"
+ * column on every other row that describes a configuration for the
+ * same physical device: only one configuration per device may be
+ * executed. The "copy" column is deliberately left alone, several
+ * configurations of one device may be copied.
  */
-void instDialog::uncheckDeviceConflicts(QTreeWidgetItem *item)
+void instDialog::uncheckExecuteConflicts(QTreeWidgetItem *item)
 {
     int obj_id = item->data(0, Qt::UserRole).toInt();
     Firewall *fw = Firewall::cast(project->db()->findInIndex(obj_id));
@@ -1170,19 +1176,18 @@ void instDialog::uncheckDeviceConflicts(QTreeWidgetItem *item)
         if (other_fw == NULL) continue;
         if (getManagementAddressString(other_fw) != mgmt_addr) continue;
 
-        if (other->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked ||
-            other->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
+        if (other->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
         {
-            other->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
             other->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
 
             m_dialog->warning_message_1->setText(
                 tr("<b>Multiple firewall configurations for the same device.</b>"));
             m_dialog->warning_message_2->setText(
-                tr("Firewall '%1' was deselected because it uses management "
-                   "address %2, the same device as firewall '%3'. Only one "
-                   "configuration per device can be selected for copying "
-                   "or execution.")
+                tr("Execution was deselected for firewall '%1' because it uses "
+                   "management address %2, the same device as firewall '%3'. "
+                   "Only one configuration per device can be marked for "
+                   "execution; copying several configurations is still "
+                   "possible.")
                 .arg(QString::fromUtf8(other_fw->getName().c_str()))
                 .arg(mgmt_addr)
                 .arg(QString::fromUtf8(fw->getName().c_str())));
@@ -1192,13 +1197,14 @@ void instDialog::uncheckDeviceConflicts(QTreeWidgetItem *item)
 }
 
 /*
- * Full deterministic pass over the table: among all configurations
- * selected for install (copy or execute), keep only the first one per
- * physical device. Used after the table has been populated or checked
- * programmatically, where "first" is the order of the rows in the
- * table.
+ * Full deterministic pass over the "execute" column: among all
+ * configurations marked for execution, keep only the first one per
+ * physical device (same management address). Copying is not restricted,
+ * several configurations of one device may stay selected for copying.
+ * Used after the table has been populated or checked programmatically,
+ * where "first" is the order of the rows in the table.
  */
-void instDialog::enforceOneConfigPerDevice()
+void instDialog::enforceOneExecutePerDevice()
 {
     std::set<QString> seen_devices;
     QTreeWidgetItemIterator it(m_dialog->selectTable);
@@ -1207,22 +1213,19 @@ void instDialog::enforceOneConfigPerDevice()
         QTreeWidgetItem *item = *it;
         ++it;
 
+        if (item->checkState(EXECUTE_CHECKBOX_COLUMN) != Qt::Checked)
+            continue;
+
         int obj_id = item->data(0, Qt::UserRole).toInt();
         Firewall *fw = Firewall::cast(project->db()->findInIndex(obj_id));
         if (fw == NULL) continue;
-
-        if (item->checkState(COPY_CHECKBOX_COLUMN) != Qt::Checked &&
-            item->checkState(EXECUTE_CHECKBOX_COLUMN) != Qt::Checked)
-            continue;
 
         QString mgmt_addr = getManagementAddressString(fw);
         if (mgmt_addr.isEmpty()) continue;
 
         if (seen_devices.find(mgmt_addr) != seen_devices.end())
-        {
-            item->setCheckState(COPY_CHECKBOX_COLUMN, Qt::Unchecked);
             item->setCheckState(EXECUTE_CHECKBOX_COLUMN, Qt::Unchecked);
-        } else
+        else
             seen_devices.insert(mgmt_addr);
     }
 }

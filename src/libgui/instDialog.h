@@ -184,11 +184,12 @@ class instDialog : public QDialog, public FakeWizard
 
     // Device identity: firewall configurations that share the address
     // of the interface marked as "management" belong to the same
-    // physical device. Only one configuration per device may be
-    // selected for copying or execution.
+    // physical device. Several configurations of one device may be
+    // selected for copying, but only one of them may be marked for
+    // execution.
     QString getManagementAddressString(libfwbuilder::Firewall *fw);
-    void uncheckDeviceConflicts(QTreeWidgetItem *item);
-    void enforceOneConfigPerDevice();
+    void uncheckExecuteConflicts(QTreeWidgetItem *item);
+    void enforceOneExecutePerDevice();
 
     virtual void closeEvent(QCloseEvent *event);
 

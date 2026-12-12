@@ -220,10 +220,11 @@ void instDialogObjectListTest::verifyInstallCheckboxes(QTreeWidget *table,
 
     // test1, test2, test3 and test4 all use management address
     // 192.168.1.1, so they are configurations for the same physical
-    // device. Only one of them may stay selected for copy and
-    // execute; that is the first one in table order, the cluster
-    // member test3.
-    int selected = 0;
+    // device. Copying several configurations of one device is allowed,
+    // so all of them stay selected for copy. Only one of them may be
+    // marked for execution; that is the first one in table order, the
+    // cluster member test3.
+    int executable = 0;
 
     QTreeWidgetItemIterator it(table, QTreeWidgetItemIterator::Enabled);
     while (*it)
@@ -246,17 +247,17 @@ void instDialogObjectListTest::verifyInstallCheckboxes(QTreeWidget *table,
             (*it)->text(0) == "test4")
         {
             QVERIFY(((*it)->flags() & Qt::ItemIsUserCheckable) != 0);
-            QVERIFY((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Unchecked);
+            QVERIFY((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked);
             QVERIFY((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Unchecked);
         }
 
-        if ((*it)->checkState(COPY_CHECKBOX_COLUMN) == Qt::Checked)
-            selected++;
+        if ((*it)->checkState(EXECUTE_CHECKBOX_COLUMN) == Qt::Checked)
+            executable++;
 
         it++;
     }
 
-    QVERIFY(selected == 1);
+    QVERIFY(executable == 1);
 }
 
 QPoint findItemPos(ObjectTreeViewItem *item, ObjectTreeView *tree)

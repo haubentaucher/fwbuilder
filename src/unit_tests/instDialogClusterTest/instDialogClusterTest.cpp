@@ -322,25 +322,26 @@ void instDialogClusterTest::page1_11()
             QVERIFY(item->checkState(1) == Qt::Checked);
             // test1, test2, test3 and test4 all use management address
             // 192.168.1.1, so they are configurations for the same
-            // device: only the first one in table order, the cluster
-            // member test3, may stay selected for copy and execute.
+            // device. All of them may stay selected for copy, but only
+            // the first one in table order, the cluster member test3,
+            // may be marked for execution.
             QVERIFY(item->child(0)->checkState(1) == Qt::Unchecked);
             QVERIFY(item->child(0)->checkState(2) == Qt::Checked);
             QVERIFY(item->child(0)->checkState(3) == Qt::Checked);
             QVERIFY(item->child(1)->checkState(1) == Qt::Unchecked);
-            QVERIFY(item->child(1)->checkState(2) == Qt::Unchecked);
+            QVERIFY(item->child(1)->checkState(2) == Qt::Checked);
             QVERIFY(item->child(1)->checkState(3) == Qt::Unchecked);
         }
         if (item->text(0) == "test1")
         {
             QVERIFY(item->checkState(1) == Qt::Unchecked);
-            QVERIFY(item->checkState(2) == Qt::Unchecked);
+            QVERIFY(item->checkState(2) == Qt::Checked);
             QVERIFY(item->checkState(3) == Qt::Unchecked);
         }
         if (item->text(0) == "test2")
         {
             QVERIFY(item->checkState(1) == Qt::Checked);
-            QVERIFY(item->checkState(2) == Qt::Unchecked);
+            QVERIFY(item->checkState(2) == Qt::Checked);
             QVERIFY(item->checkState(3) == Qt::Unchecked);
         }
 
