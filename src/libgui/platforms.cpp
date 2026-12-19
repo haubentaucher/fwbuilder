@@ -377,7 +377,7 @@ bool isDefaultRoutingRuleOptions(FWOptions *opt)
 
     if (RoutingRuleOptions::isA(opt))
     {
-        res= ( ! opt->getBool("no_fail") );
+        res= ( ! opt->getBool("no_fail") ) && opt->getStr("route_type").empty();
     }
     return res;
 }

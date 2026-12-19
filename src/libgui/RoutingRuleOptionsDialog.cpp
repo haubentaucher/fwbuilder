@@ -81,9 +81,9 @@ void RoutingRuleOptionsDialog::loadFWObject(FWObject *o)
     Rule      *rule = dynamic_cast<Rule*>(o);
     FWOptions *ropt = rule->getOptionsObject();
 
-    int wid = 0;
+    int wid = 1;
     if (platform=="iptables") wid = 0;
-    else      wid = 1;
+    else if (platform=="nftables") wid = 2;
 
 /*
     if (platform=="ipf")      wid = 1;
@@ -99,6 +99,27 @@ void RoutingRuleOptionsDialog::loadFWObject(FWObject *o)
     if (platform=="iptables")
     {
         data.registerOption(m_dialog->routing_non_critical_rule, ropt,  "no_fail");
+    }
+
+    if (platform=="nftables")
+    {
+        // Signal routes: "ip route add unreachable <dst> [table T]".
+        // The type keyword replaces gateway and interface, the nftables
+        // routing compiler rejects that combination. The iptables backend
+        // has no equivalent, so the combo stays on its own nftables page.
+        QStringList routeTypeMapping;
+        routeTypeMapping.push_back(QObject::tr("Normal route"));
+        routeTypeMapping.push_back("");
+        routeTypeMapping.push_back(QObject::tr("unreachable"));
+        routeTypeMapping.push_back("unreachable");
+        routeTypeMapping.push_back(QObject::tr("blackhole"));
+        routeTypeMapping.push_back("blackhole");
+        routeTypeMapping.push_back(QObject::tr("prohibit"));
+        routeTypeMapping.push_back("prohibit");
+        routeTypeMapping.push_back(QObject::tr("throw"));
+        routeTypeMapping.push_back("throw");
+        data.registerOption(m_dialog->route_type, ropt,
+                            "route_type", routeTypeMapping);
     }
 
     init = true;

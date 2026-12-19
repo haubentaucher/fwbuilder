@@ -135,6 +135,89 @@
        </item>
       </layout>
      </widget>
+     <widget class="QWidget" name="page2" >
+      <layout class="QGridLayout" >
+       <property name="margin" >
+        <number>12</number>
+       </property>
+       <property name="spacing" >
+        <number>12</number>
+       </property>
+       <item row="0" column="0" >
+        <widget class="QFrame" name="frame3" >
+         <property name="frameShape" >
+          <enum>QFrame::NoFrame</enum>
+         </property>
+         <property name="frameShadow" >
+          <enum>QFrame::Plain</enum>
+         </property>
+         <layout class="QGridLayout" >
+          <property name="margin" >
+           <number>2</number>
+          </property>
+          <property name="spacing" >
+           <number>2</number>
+          </property>
+          <item row="0" column="0" >
+           <widget class="QLabel" name="label_route_type" >
+            <property name="text" >
+             <string>Route type (a signal route has neither gateway nor interface):</string>
+            </property>
+            <property name="wordWrap" >
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item row="0" column="1" >
+           <widget class="QComboBox" name="route_type" >
+            <item>
+             <property name="text" >
+              <string>Normal route</string>
+             </property>
+            </item>
+            <item>
+             <property name="text" >
+              <string>unreachable</string>
+             </property>
+            </item>
+            <item>
+             <property name="text" >
+              <string>blackhole</string>
+             </property>
+            </item>
+            <item>
+             <property name="text" >
+              <string>prohibit</string>
+             </property>
+            </item>
+            <item>
+             <property name="text" >
+              <string>throw</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="5" column="0" colspan="2" >
+           <spacer>
+            <property name="orientation" >
+             <enum>Qt::Vertical</enum>
+            </property>
+            <property name="sizeType" >
+             <enum>QSizePolicy::Expanding</enum>
+            </property>
+            <property name="sizeHint" stdset="0" >
+             <size>
+              <width>20</width>
+              <height>50</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </widget>
+       </item>
+      </layout>
+     </widget>
     </widget>
    </item>
   </layout>
@@ -142,12 +225,29 @@
  <layoutdefault spacing="2" margin="2" />
  <tabstops>
   <tabstop>routing_non_critical_rule</tabstop>
+  <tabstop>route_type</tabstop>
  </tabstops>
  <resources/>
  <connections>
   <connection>
    <sender>routing_non_critical_rule</sender>
    <signal>toggled(bool)</signal>
+   <receiver>RoutingRuleOptionsDialog_q</receiver>
+   <slot>changed()</slot>
+   <hints>
+    <hint type="sourcelabel" >
+     <x>20</x>
+     <y>20</y>
+    </hint>
+    <hint type="destinationlabel" >
+     <x>20</x>
+     <y>20</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>route_type</sender>
+   <signal>currentIndexChanged(int)</signal>
    <receiver>RoutingRuleOptionsDialog_q</receiver>
    <slot>changed()</slot>
    <hints>
