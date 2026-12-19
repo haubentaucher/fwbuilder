@@ -247,6 +247,15 @@ namespace fwcompiler {
         std::string activationCommand(const std::string &spec,
                                       const std::string &label);
 
+        // Signal route types (RoutingRuleOptions "route_type") compile to
+        // "ip route add <type> <dst> [metric N] [table T]"; the type
+        // keyword replaces gateway, interface and onlink.
+        static bool isSignalRouteType(const std::string &route_type);
+        // Destination key for the shell state helpers: for a typed spec
+        // ("unreachable 192.168.18.0/24") the prefix follows the type
+        // keyword, otherwise it is the first spec token.
+        static std::string routeDestinationOf(const std::string &spec);
+
         /**
          * Selects the iproute2 table this rule set compiles into. An
          * empty table name keeps the main table and the historical

@@ -586,6 +586,34 @@ string RoutingCompiler_nft::routeAddPrefix() const
     return ipv6 ? "$IP -6 route add " : "$IP route add ";
 }
 
+// Signal route types (RoutingRuleOptions "route_type") compile to
+// "ip route add <type> <dst> [metric N] [table T]": the type keyword
+// replaces gateway, interface and onlink. These are the iproute2
+// route types that only take a prefix and signal the packet back
+// (or drop it) instead of forwarding it.
+bool RoutingCompiler_nft::isSignalRouteType(const std::string &route_type)
+{
+    return route_type == "unreachable" || route_type == "blackhole" ||
+           route_type == "prohibit"   || route_type == "throw";
+}
+
+// Destination key used by the shell state helpers (fwb_route_prepare
+// and friends key on fam|table|destination): for a typed spec such as
+// "unreachable 192.168.18.0/24" the destination prefix follows the type
+// keyword, otherwise it is the first spec token as before.
+string RoutingCompiler_nft::routeDestinationOf(const std::string &spec)
+{
+    string::size_type first = spec.find(' ');
+    string head = (first == string::npos) ? spec : spec.substr(0, first);
+    if (isSignalRouteType(head) && first != string::npos)
+    {
+        string::size_type second = spec.find(' ', first + 1);
+        if (second == string::npos) return spec.substr(first + 1);
+        return spec.substr(first + 1, second - first - 1);
+    }
+    return head;
+}
+
 void RoutingCompiler_nft::setRoutingTable(const std::string &table_name,
                                           const std::string &table_id)
 {
@@ -647,9 +675,7 @@ string RoutingCompiler_nft::activationCommand(const string &spec,
     if (inSingleRuleCompileMode())
         return command + "\n";
 
-    string destination = spec;
-    string::size_type space = destination.find(' ');
-    if (space != string::npos) destination.erase(space);
+    string destination = routeDestinationOf(spec);
 
     ostringstream out;
     out << "fwb_route_prepare " << (ipv6 ? "6" : "4") << " " << table_token

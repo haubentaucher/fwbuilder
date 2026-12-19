@@ -247,6 +247,15 @@ bool RoutingCompiler::emptyRDstAndRItf::processNext()
     if ( (FWReference::cast(itfrel->front())->getPointer())->getName()=="Any" &&\
          (FWReference::cast(gtwrel->front())->getPointer())->getName()=="Any")
     {
+        // Signal routes (option route_type: unreachable/blackhole/
+        // prohibit/throw) need neither gateway nor interface; the
+        // nftables backend compiles them to "ip route add <type> <dst>".
+        FWObject *sig_opt_obj = rule->getFirstByType(RoutingRuleOptions::TYPENAME);
+        RoutingRuleOptions *sig_opt =
+            sig_opt_obj ? RoutingRuleOptions::cast(sig_opt_obj) : NULL;
+        if (sig_opt != NULL && !sig_opt->getStr("route_type").empty())
+            return true;
+
         string msg;
         msg = "Gateway and interface are both empty in the rule";
         compiler->abort(rule, msg.c_str());

@@ -228,6 +228,16 @@ bool RoutingCompiler_nft::PrintRule::processNext()
     
     } else
     {
+        // Signal routes (route_type option) are always single path: a
+        // typed route takes no nexthops, so it can never be ECMP.
+        FWObject *sig_opt_obj = rule->getFirstByType(RoutingRuleOptions::TYPENAME);
+        RoutingRuleOptions *sig_opt =
+            sig_opt_obj ? RoutingRuleOptions::cast(sig_opt_obj) : 0;
+        if (sig_opt && !sig_opt->getStr("route_type").empty())
+            compiler->abort(rule, "Routing rule " + rule->getLabel() +
+                ": signal route type '" + sig_opt->getStr("route_type") +
+                "' cannot be part of a multipath (ECMP) rule");
+
         // the ecmp_id contains the table, the rule label and the metric. These are the properties the ecmp rules are distinguished
         string metric = rule->getMetricAsString();
         string ecmp_id = rule->getSortedDstIds() + "#" + metric;
@@ -299,6 +309,46 @@ string RoutingCompiler_nft::PrintRule::RoutingRuleToString(RoutingRule *rule)
     string spec = _printRDst(rule);
     while (!spec.empty() && spec[spec.size() - 1] == ' ')
         spec.erase(spec.size() - 1);
+
+    RoutingCompiler_nft *nft = static_cast<RoutingCompiler_nft*>(compiler);
+
+    FWObject *opt_dummy = rule->getFirstByType(RoutingRuleOptions::TYPENAME);
+    RoutingRuleOptions *opt = opt_dummy ? RoutingRuleOptions::cast(opt_dummy) : 0;
+    string route_type = opt ? opt->getStr("route_type") : "";
+
+    if (!route_type.empty())
+    {
+        // Signal route (unreachable/blackhole/prohibit/throw): the type
+        // keyword replaces gateway, interface and onlink, e.g.
+        // "ip route add unreachable 192.168.18.0/24 table novpn".
+        if (!nft->isSignalRouteType(route_type))
+            compiler->abort(rule, "Routing rule " + rule->getLabel() +
+                ": unknown route type '" + route_type +
+                "' (supported: unreachable, blackhole, prohibit, throw)");
+        string gateway = _printRGtw(rule);
+        string interface_name = _printRItf(rule);
+        while (!gateway.empty() && gateway[gateway.size() - 1] == ' ')
+            gateway.erase(gateway.size() - 1);
+        while (!interface_name.empty() && interface_name[interface_name.size() - 1] == ' ')
+            interface_name.erase(interface_name.size() - 1);
+        if (!gateway.empty() || !interface_name.empty())
+            compiler->abort(rule, "Routing rule " + rule->getLabel() +
+                ": signal route type '" + route_type +
+                "' cannot have a gateway or an interface");
+        spec = route_type + " " + spec;
+        if (rule->getMetricAsString() != "0")
+            spec += " metric " + rule->getMetricAsString();
+        if (opt->getBool("no_fail") && !compiler->inSingleRuleCompileMode())
+        {
+            const string kw = nft->routingTableKeyword();
+            return nft->routeAddPrefix() + spec +
+                (kw.empty() ? "" : " " + kw) +
+                " || echo \"*** Warning: routing rule " +
+                rule->getLabel() + " failed. ignored. ***\"\n";
+        }
+        return nft->activationCommand(spec, rule->getLabel());
+    }
+
     if (rule->getMetricAsString() != "0")
         spec += " metric " + rule->getMetricAsString();
     string gateway = _printRGtw(rule);
@@ -311,21 +361,19 @@ string RoutingCompiler_nft::PrintRule::RoutingRuleToString(RoutingRule *rule)
     if (!interface_name.empty()) spec += " " + interface_name;
     // Same opt-in as the iptables routing compiler. Absent option
     // leaves the historical command unchanged.
-    FWObject *onlink_obj = rule->getFirstByType(RoutingRuleOptions::TYPENAME);
-    RoutingRuleOptions *onlink = RoutingRuleOptions::cast(onlink_obj);
-    if (onlink && onlink->getBool("use_onlink_option"))
+    if (opt && opt->getBool("use_onlink_option"))
         spec += " onlink";
-
-    RoutingCompiler_nft *nft = static_cast<RoutingCompiler_nft*>(compiler);
 
     // no_fail still has to report the failure without rolling the
     // whole routing table back. The shared activation wrapper does
-    // that rollback; no_fail only suppresses the fatal exit.
-    FWObject *opt_dummy = rule->getFirstByType(RoutingRuleOptions::TYPENAME);
-    RoutingRuleOptions *opt = opt_dummy ? RoutingRuleOptions::cast(opt_dummy) : 0;
+    // that rollback; no_fail only suppresses the fatal exit. The table
+    // keyword belongs in front of the "||" so a no_fail rule in a
+    // named table still lands in that table.
     if (opt && opt->getBool("no_fail") && !compiler->inSingleRuleCompileMode())
     {
+        const string kw = nft->routingTableKeyword();
         return nft->routeAddPrefix() + spec +
+            (kw.empty() ? "" : " " + kw) +
             " || echo \"*** Warning: routing rule " +
             rule->getLabel() + " failed. ignored. ***\"\n";
     }
