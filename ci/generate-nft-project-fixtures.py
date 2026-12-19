@@ -1085,6 +1085,105 @@ def case_routing_in_deleted_objects(tree):
     trash.append(parked)
 
 
+def _add_signal_routing_ruleset(tree, table_name, table_id, uid_suffix, rules):
+    """Named Routing rule set whose rules may carry a route_type option.
+
+    rules: list of dicts with keys dst_ref, gtw_ref, itf_ref, position
+    and optional metric, route_type, comment. A rule with a route_type
+    ("unreachable", "blackhole", ...) references Any as gateway and
+    interface; the nftables compiler turns it into
+    "ip route add <type> <dst> table <t>".
+    """
+    root = tree.getroot()
+    fw = only(root, ".//%s[@name='nft-test']" % tag('Firewall'))
+    baseline_rulesets = [r for r in fw.findall('./' + tag('Routing'))
+                         if r.get('name') == 'Routing']
+    if len(baseline_rulesets) != 1:
+        raise ValueError('expected exactly the baseline Routing rule set')
+    routing = baseline_rulesets[0]
+    new_rs = ET.Element(tag('Routing'), {
+        'id': 'fwb-ci-route-' + uid_suffix,
+        'name': 'route_' + uid_suffix,
+        'comment': 'CI signal routes in a named iproute2 table',
+        'ro': 'False',
+        'ipv4_rule_set': 'False',
+        'ipv6_rule_set': 'False',
+        'top_rule_set': 'False',
+    })
+    for spec in rules:
+        rule = ET.Element(tag('RoutingRule'), {
+            'id': 'fwb-ci-route-%s-rule-%s' % (uid_suffix, spec['position']),
+            'disabled': 'False',
+            'group': '',
+            'metric': str(spec.get('metric', 0)),
+            'position': str(spec['position']),
+            'comment': spec.get('comment', ''),
+        })
+        for child_name, ref in (('RDst', spec['dst_ref']),
+                                ('RGtw', spec['gtw_ref']),
+                                ('RItf', spec['itf_ref'])):
+            child = ET.SubElement(rule, tag(child_name), {'neg': 'False'})
+            ET.SubElement(child, tag('ObjectRef'), {'ref': ref})
+        opts = ET.SubElement(rule, tag('RoutingRuleOptions'))
+        if spec.get('route_type'):
+            ET.SubElement(opts, tag('Option'),
+                          {'name': 'route_type'}).text = spec['route_type']
+        new_rs.append(rule)
+    options = ET.SubElement(new_rs, tag('RuleSetOptions'))
+    ET.SubElement(options, tag('Option'),
+                  {'name': 'routing_table_name'}).text = table_name
+    ET.SubElement(options, tag('Option'),
+                  {'name': 'routing_table_id'}).text = table_id
+    fw.insert(list(fw).index(routing) + 1, new_rs)
+
+
+def case_routing_signal_routes(tree):
+    """Signal routes (unreachable/blackhole) in a named table (W5).
+
+    The rule set ci_sig (id 103) holds an unreachable and a blackhole
+    route plus one ordinary route: the typed commands must read
+    "ip route add unreachable 192.168.18.0/24 table ci_sig" while the
+    normal route in the same table keeps via/dev. Gateway and
+    interface of the signal rules are Any.
+    """
+    root = tree.getroot()
+    group = _route_group(root)
+    net18 = _add_route_object(group, 'Network', 'fwb-ci-sig-net18',
+                              'CI signal net18', '192.168.18.0',
+                              '255.255.255.0')
+    net100 = _add_route_object(group, 'Network', 'fwb-ci-sig-net100',
+                               'CI signal net100', '192.168.100.0',
+                               '255.255.255.0')
+    _add_signal_routing_ruleset(tree, 'ci_sig', '103', 'sig', [
+        {'dst_ref': net18, 'gtw_ref': 'sysid0', 'itf_ref': 'sysid0',
+         'position': 0, 'route_type': 'unreachable',
+         'comment': 'CI unreachable signal route'},
+        {'dst_ref': net100, 'gtw_ref': 'sysid0', 'itf_ref': 'sysid0',
+         'position': 1, 'route_type': 'blackhole',
+         'comment': 'CI blackhole signal route'},
+        # id3DC75CE7-2 is 192.168.2.0/24, id3D84EECE the baseline
+        # gateway host, id2692X30989 the eth1 interface.
+        {'dst_ref': 'id3DC75CE7-2', 'gtw_ref': 'id3D84EECE',
+         'itf_ref': 'id2692X30989', 'position': 2, 'route_type': '',
+         'comment': 'CI normal route in the same table'},
+    ])
+    _set_manage_rt_tables(tree, 'True')
+
+
+def case_reject_routing_signal_gtw(tree):
+    """A signal route must not also name a gateway or interface (W5)."""
+    root = tree.getroot()
+    group = _route_group(root)
+    net18 = _add_route_object(group, 'Network', 'fwb-ci-sig-gtw-net18',
+                              'CI signal-gtw net18', '192.168.18.0',
+                              '255.255.255.0')
+    _add_signal_routing_ruleset(tree, 'ci_sig', '103', 'siggtw', [
+        {'dst_ref': net18, 'gtw_ref': 'id3D84EECE', 'itf_ref': 'id2692X30989',
+         'position': 0, 'route_type': 'unreachable',
+         'comment': 'CI signal route with gateway (must be rejected)'},
+    ])
+
+
 def _route_group(root):
     return only(root, ".//%s[@id='id1550X1251']" % tag('ObjectGroup'))
 
@@ -1882,6 +1981,8 @@ CASES = {
     'routing-adopt-foreign': case_routing_adopt_foreign,
     'reject-routing-table-duplicate': case_reject_routing_table_duplicate,
     'routing-in-deleted-objects': case_routing_in_deleted_objects,
+    'routing-signal-routes': case_routing_signal_routes,
+    'reject-routing-signal-gtw': case_reject_routing_signal_gtw,
     'reject-policy-options': case_reject_policy_options,
     'reject-nat-options': case_reject_nat_options,
     'reject-timezone': case_reject_timezone,

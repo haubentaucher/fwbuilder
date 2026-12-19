@@ -1023,6 +1023,57 @@ check_routing_in_deleted_objects() {
 }
 
 
+# Signal routes (W5): the RoutingRuleOptions "route_type" compiles to
+# "ip route add <type> <dst> table <t>". The type keyword replaces
+# gateway/interface, and the shell state helpers key on the plain
+# destination prefix (not on the type word).
+check_routing_signal_routes() {
+    check_positive routing-signal-routes 4 || return 1
+    local fw="$output/nft-ci-routing-signal-routes.fw"
+    local -a needles=(
+        "\$IP route add unreachable 192.168.18.0/24 table ci_sig"
+        "fwb_route_prepare 4 ci_sig '192.168.18.0/24'"
+        "fwb_route_committed 4 ci_sig '192.168.18.0/24' 'unreachable 192.168.18.0/24'"
+        "\$IP route add blackhole 192.168.100.0/24 table ci_sig"
+        "fwb_route_prepare 4 ci_sig '192.168.100.0/24'"
+        "fwb_route_committed 4 ci_sig '192.168.100.0/24' 'blackhole 192.168.100.0/24'"
+        "\$IP route add 192.168.2.0/24 via 192.168.1.10 dev eth1 table ci_sig"
+        "\$IP route add default via 192.168.1.10 dev eth1"
+    )
+    local needle
+    for needle in "${needles[@]}"; do
+        if ! grep -Fq "$needle" "$fw"; then
+            echo "FAIL: routing-signal-routes fixture is missing: $needle" >&2
+            return 1
+        fi
+    done
+    local ensures
+    ensures=$(grep -c '^fwb_rt_tables_ensure ci_sig 103 ' "$fw" || true)
+    if [[ "$ensures" != 1 ]]; then
+        echo "FAIL: expected exactly one rt_tables maintenance call for ci_sig; found $ensures" >&2
+        return 1
+    fi
+    # Every typed route command must carry the table keyword ...
+    if grep -E 'route add (unreachable|blackhole|prohibit|throw) ' "$fw" \
+        | grep -Ev 'table ci_sig( |$)'; then
+        echo 'FAIL: a signal route command lost its table keyword' >&2
+        return 1
+    fi
+    # ... and must not carry via/dev (gateway and interface are rejected).
+    if grep -E 'route add (unreachable|blackhole|prohibit|throw) ' "$fw" \
+        | grep -Eq ' via | dev '; then
+        echo 'FAIL: a signal route command carries via/dev' >&2
+        return 1
+    fi
+    # The main-table default route must stay keyword-less.
+    if grep -Fq 'route add default via 192.168.1.10 dev eth1 table' "$fw"; then
+        echo 'FAIL: main-table default route carries a table keyword' >&2
+        return 1
+    fi
+    echo 'PASS: signal routes compile as typed ip route commands in the named table'
+}
+
+
 # IPRule objects (policy-based routing, W4). Every compiled ip rule is
 # wrapped by the fwb_rule_prepare/fwb_rule_committed helpers; the quoted
 # spec is the retire key of the shell state management.
@@ -1425,6 +1476,8 @@ run_case routing-table-numeric check_routing_table_numeric
 run_case routing-adopt-foreign check_routing_adopt_foreign
 run_case reject-routing-table-duplicate check_negative reject-routing-table-duplicate 'use the same routing table id 101'
 run_case routing-in-deleted-objects check_routing_in_deleted_objects
+run_case routing-signal-routes check_routing_signal_routes
+run_case reject-routing-signal-gtw check_negative reject-routing-signal-gtw 'cannot have a gateway or an interface'
 run_case ip-rule check_ip_rule
 run_case ip-rule-ipv6 check_ip_rule_ipv6
 run_case ip-rule-replace check_ip_rule_replace
