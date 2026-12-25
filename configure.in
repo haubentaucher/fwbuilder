@@ -14,9 +14,9 @@ LT_INIT
 AC_CONFIG_MACRO_DIR([m4])
 
 dnl
-dnl all version numbers are defined in the file VERSION
+dnl all version numbers are defined in the file VERSION.sh
 dnl
-. ./VERSION
+. ./VERSION.sh
 
 RELEASE_NUM=$BUILD_NUM
 GENERATION_SHORT=$(echo $GENERATION | sed 's/\.//')
