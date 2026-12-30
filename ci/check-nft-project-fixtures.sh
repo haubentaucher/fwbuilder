@@ -1074,6 +1074,50 @@ check_routing_signal_routes() {
 }
 
 
+# Per-rule ct state match (W6): the rule option ct_states compiles to a
+# ct state expression; ct_states_negated negates it. An empty option
+# keeps the historical "ct state { new }" for stateful rules. The
+# configlet automatic rules use the comma form "ct state { established,
+# related }" and must stay distinguishable from the compiler output.
+check_ct_state_rules() {
+    local name=$1
+    if ! check_positive "$name" 4 \
+        'ct state \{ established related \}' \
+        'ct state != invalid' \
+        'ct state \{ new \}'; then
+        return 1
+    fi
+    python3 - "$work/$name.ruleset.nft" <<'PY_CT_STATE'
+import sys
+from pathlib import Path
+
+lines = Path(sys.argv[1]).read_text().splitlines()
+
+
+def count(sub):
+    return sum(1 for line in lines if sub in line)
+
+
+checks = [
+    ('ct state { established related }', 1),  # explicit list, comma normalized away
+    ('ct state != invalid', 1),              # negated single state
+    ('ct state { new }', 1),                 # default stateful rule unchanged
+    ('ct state { established, related }', 3),  # configlet automatic rules (comma form)
+]
+for sub, want in checks:
+    got = count(sub)
+    if got != want:
+        sys.exit('FAIL: expected %d lines with %r, found %d' % (want, sub, got))
+for line in lines:
+    if 'ct state { established related }' in line and 'ct state { new }' in line:
+        sys.exit('FAIL: rule carries both explicit and default ct state: ' + line)
+    if 'ct state != invalid' in line and 'ct state { new }' in line:
+        sys.exit('FAIL: negated rule also carries the default ct state: ' + line)
+print('PASS: per-rule ct state compiles as explicit, negated and default expressions')
+PY_CT_STATE
+}
+
+
 # IPRule objects (policy-based routing, W4). Every compiled ip rule is
 # wrapped by the fwb_rule_prepare/fwb_rule_committed helpers; the quoted
 # spec is the retire key of the shell state management.
@@ -1478,6 +1522,8 @@ run_case reject-routing-table-duplicate check_negative reject-routing-table-dupl
 run_case routing-in-deleted-objects check_routing_in_deleted_objects
 run_case routing-signal-routes check_routing_signal_routes
 run_case reject-routing-signal-gtw check_negative reject-routing-signal-gtw 'cannot have a gateway or an interface'
+run_case ct-state-rules check_ct_state_rules ct-state-rules
+run_case reject-ct-state-bogus check_negative reject-ct-state-bogus 'unknown ct state'
 run_case ip-rule check_ip_rule
 run_case ip-rule-ipv6 check_ip_rule_ipv6
 run_case ip-rule-replace check_ip_rule_replace

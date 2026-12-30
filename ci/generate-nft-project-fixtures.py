@@ -1184,6 +1184,51 @@ def case_reject_routing_signal_gtw(tree):
     ])
 
 
+def case_ct_state_rules(tree):
+    """Per-rule ct state match via the ct_states option (W6).
+
+    An explicit ct_states list is emitted verbatim as a ct state
+    expression and wins over the stateless flag; ct_states_negated
+    emits "ct state != ...". A rule without the option keeps the
+    historical "ct state { new }" for stateful rules.
+    """
+    root, fw, pr, _ = prepare(tree)
+    policy = only(fw, './%s' % tag('Policy'))
+    fallback = only(policy, "./%s[@id='id2830X30989']" % tag('PolicyRule'))
+    _promote_before_fallback(policy, pr, fallback)
+
+    # Rule 0: the baseline allow rule with an explicit state list.
+    _set_rule_options(pr, {'stateless': 'False',
+                          'ct_states': 'established,related'})
+    pr.set('comment', 'CI: accept established and related HTTP')
+
+    # Rule 1: a clone without ct_states keeps the default "ct state { new }".
+    clone_default = deepcopy(pr)
+    clone_default.set('id', 'fwb-ci-ctstate-default')
+    clone_default.set('position', '1')
+    clone_default.set('comment', 'CI: default stateful rule keeps ct state new')
+    _set_rule_options(clone_default, {'stateless': 'False'})
+    policy.insert(1, clone_default)
+
+    # Rule 2: a negated single state on a deny rule (ct_states wins over
+    # the stateless default of non-accept actions).
+    clone_neg = deepcopy(pr)
+    clone_neg.set('id', 'fwb-ci-ctstate-neg')
+    clone_neg.set('position', '2')
+    clone_neg.set('action', 'Deny')
+    clone_neg.set('comment', 'CI: negated ct state invalid')
+    _set_rule_options(clone_neg, {'ct_states': 'invalid',
+                                    'ct_states_negated': 'True'})
+    policy.insert(2, clone_neg)
+    fallback.set('position', '3')
+
+
+def case_reject_ct_state_bogus(tree):
+    """An unknown ct state token must be rejected (W6)."""
+    _, _, pr, _ = prepare(tree)
+    _set_rule_options(pr, {'ct_states': 'bogus'})
+
+
 def _route_group(root):
     return only(root, ".//%s[@id='id1550X1251']" % tag('ObjectGroup'))
 
@@ -1983,6 +2028,8 @@ CASES = {
     'routing-in-deleted-objects': case_routing_in_deleted_objects,
     'routing-signal-routes': case_routing_signal_routes,
     'reject-routing-signal-gtw': case_reject_routing_signal_gtw,
+    'ct-state-rules': case_ct_state_rules,
+    'reject-ct-state-bogus': case_reject_ct_state_bogus,
     'reject-policy-options': case_reject_policy_options,
     'reject-nat-options': case_reject_nat_options,
     'reject-timezone': case_reject_timezone,
