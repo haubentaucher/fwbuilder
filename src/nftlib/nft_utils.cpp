@@ -206,11 +206,16 @@ std::string conntrackStateExpression(const std::string &states, bool negated)
     std::replace(normalized.begin(), normalized.end(), ',', ' ');
     std::ostringstream output;
     output << "ct state";
-    if (negated) output << " != "; else output << " { ";
     if (negated)
-        output << normalized;
-    else
-        output << normalized << " }";
+    {
+        // W6: a single state negates plainly ("ct state != invalid"),
+        // a list needs set syntax ("ct state != { established related }").
+        if (normalized.find(' ') != std::string::npos)
+            output << " != { " << normalized << " }";
+        else
+            output << " != " << normalized;
+    } else
+        output << " { " << normalized << " }";
     return output.str();
 }
 

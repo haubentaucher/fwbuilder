@@ -1802,7 +1802,18 @@ string PolicyCompiler_nft::PrintRule::PolicyRuleToString(PolicyRule *rule)
    'Route'. No need to check action here, just rely on this option
    and internal flag 'force_state_check'  (05/07/07 --vk)
 */
-    if (!ruleopt->getBool("stateless") || rule->getBool("force_state_check") )
+    // W6: per-rule ct state match (option "ct_states", optionally
+    // negated via "ct_states_negated"). An explicit list wins over the
+    // stateless option; an empty list keeps the historical behavior
+    // (stateful rules match "ct state new").
+    string ct_states_opt = ruleopt->getStr("ct_states");
+    if (!ct_states_opt.empty())
+    {
+        if (command_line.str().find("ct state", 0) == string::npos)
+            command_line << " " << nft_utils::conntrackStateExpression(
+                ct_states_opt, ruleopt->getBool("ct_states_negated")) << " ";
+    }
+    else if (!ruleopt->getBool("stateless") || rule->getBool("force_state_check") )
     {
         if (command_line.str().find("ct state", 0) == string::npos)
             command_line << " " << nft_utils::conntrackStateExpression("new", false) << " ";
