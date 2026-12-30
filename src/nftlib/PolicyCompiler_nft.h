@@ -891,6 +891,19 @@ protected:
         };
         friend class PolicyCompiler_nft::checkForStatefulICMP6Rules;
 
+	/**
+	 * W6: validate the per-rule ct state list (rule option "ct_states"):
+	 * only new, established, related, invalid and untracked are
+	 * accepted, case-insensitive, comma or whitespace separated.
+	 */
+        class validateCtStates :public PolicyRuleProcessor
+        {
+            public:
+            validateCtStates(const std::string &name) : PolicyRuleProcessor(name) {}
+            virtual bool processNext();
+        };
+        friend class PolicyCompiler_nft::validateCtStates;
+
         
 	/**
 	 * deals with special cases with some known custom services

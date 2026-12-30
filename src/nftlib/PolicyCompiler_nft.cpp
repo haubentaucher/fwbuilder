@@ -3898,6 +3898,46 @@ bool PolicyCompiler_nft::checkForStatefulICMP6Rules::processNext()
 }
 
 /*
+ * W6: validate the per-rule ct state list (rule option "ct_states").
+ * Supported tokens: new, established, related, invalid, untracked
+ * (case-insensitive, comma or whitespace separated). The printer emits
+ * the list via nft_utils::conntrackStateExpression().
+ */
+bool PolicyCompiler_nft::validateCtStates::processNext()
+{
+    PolicyRule *rule = getNext(); if (rule==nullptr) return false;
+    FWOptions *ruleopt = rule->getOptionsObject();
+
+    string ct_states = ruleopt->getStr("ct_states");
+    if (!ct_states.empty())
+    {
+        static const char *allowed[] =
+            { "new", "established", "related", "invalid", "untracked" };
+        string normalized = ct_states;
+        for (string::iterator c = normalized.begin(); c != normalized.end(); ++c)
+        {
+            if (*c == ',') *c = ' ';
+            else if (*c >= 'A' && *c <= 'Z') *c = (char)(*c - 'A' + 'a');
+        }
+        istringstream iss(normalized);
+        string token;
+        while (iss >> token)
+        {
+            bool ok = false;
+            for (size_t i = 0; i < sizeof(allowed)/sizeof(allowed[0]); ++i)
+                if (token == allowed[i]) { ok = true; break; }
+            if (!ok)
+                compiler->abort(rule, string("unknown ct state '") + token +
+                    "' in rule option ct_states"
+                    " (supported: new, established, related, invalid, untracked)");
+        }
+    }
+
+    tmp_queue.push_back(rule);
+    return true;
+}
+
+/*
  * I am adding subrule suffix here, which I then use to generate
  * unique new chain name for this rule. The idea is to generate
  * meaningful chain name, which is associated with rule number (like
@@ -5022,6 +5062,7 @@ void PolicyCompiler_nft::compile()
     add( new separateSrcPort("split on TCP and UDP with source ports"));
     add( new checkForStatefulICMP6Rules(
              "Make sure rules that match icmpv6 are stateless"));
+    add( new validateCtStates("validate per-rule ct_states option") );
 
     add( new optimize2("optimization 2") );
 
