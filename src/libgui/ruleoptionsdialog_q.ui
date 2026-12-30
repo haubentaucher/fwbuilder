@@ -295,6 +295,65 @@
             </widget>
            </item>
            <item row="7" column="0">
+            <widget class="QLabel" name="label_ct_states">
+             <property name="text">
+              <string>CT state match (nftables):</string>
+             </property>
+            </widget>
+           </item>
+           <item row="7" column="1">
+            <widget class="QComboBox" name="nft_ct_states">
+             <property name="toolTip">
+              <string>Conntrack state this rule matches (nftables only). The default keeps the historical behavior: stateful rules get "ct state new", stateless rules get no ct state match. An explicit list overrides the stateless checkbox.</string>
+             </property>
+             <item>
+              <property name="text">
+               <string>Default (stateful rules match ct state new)</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state new</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state established</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state { established, related }</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state related</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state invalid</string>
+              </property>
+             </item>
+             <item>
+              <property name="text">
+               <string>ct state untracked</string>
+              </property>
+             </item>
+            </widget>
+           </item>
+           <item row="8" column="0" colspan="2">
+            <widget class="QCheckBox" name="nft_ct_states_negated">
+             <property name="toolTip">
+              <string>Negate the ct state match (ct state != ...). Only meaningful together with an explicit ct state selection, nftables only.</string>
+             </property>
+             <property name="text">
+              <string>Negate the ct state match (ct state != ...)</string>
+             </property>
+            </widget>
+           </item>
+           <item row="9" column="0">
             <spacer name="verticalSpacer_3">
              <property name="orientation">
               <enum>Qt::Vertical</enum>
@@ -3392,6 +3451,8 @@ p, li { white-space: pre-wrap; }
   <tabstop>tabw0</tabstop>
   <tabstop>ipt_assume_fw_is_part_of_any</tabstop>
   <tabstop>ipt_stateless</tabstop>
+  <tabstop>nft_ct_states</tabstop>
+  <tabstop>nft_ct_states_negated</tabstop>
   <tabstop>ipt_logPrefix</tabstop>
   <tabstop>ipt_logLevel</tabstop>
   <tabstop>ipt_nlgroup</tabstop>
@@ -3495,6 +3556,38 @@ p, li { white-space: pre-wrap; }
     <hint type="destinationlabel">
      <x>566</x>
      <y>162</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>nft_ct_states</sender>
+   <signal>currentIndexChanged(int)</signal>
+   <receiver>RuleOptionsDialog_q</receiver>
+   <slot>changed()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>400</x>
+     <y>200</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>400</x>
+     <y>300</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>nft_ct_states_negated</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>RuleOptionsDialog_q</receiver>
+   <slot>changed()</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>400</x>
+     <y>220</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>400</x>
+     <y>300</y>
     </hint>
    </hints>
   </connection>

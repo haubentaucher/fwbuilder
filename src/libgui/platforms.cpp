@@ -244,6 +244,13 @@ bool isDefaultPolicyRuleOptions(FWOptions *opt)
                    opt->getStr("firewall_is_part_of_any_and_networks") == "");
 	}
 
+	if (platform=="nftables")
+	{
+	    // W6: a per-rule ct state match counts as non-default options.
+	    res= ( opt->getStr("ct_states").empty() &&
+                   ! opt->getBool("ct_states_negated") );
+	}
+
 	if (platform=="pf")
         {
             string version = p->getStr("version");

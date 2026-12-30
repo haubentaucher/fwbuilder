@@ -250,6 +250,37 @@ void RuleOptionsDialog::loadFWObject(FWObject *o)
                                 "nft_counter", counterMapping);
         }
 
+        // W6: per-rule ct state match (nftables only). An empty ct_states
+        // option keeps the historical behavior: stateful rules get
+        // "ct state new", stateless rules get no ct state match. An
+        // explicit list overrides the stateless checkbox; the checkbox
+        // below negates the match (ct state != ...).
+        m_dialog->label_ct_states->setVisible(platform=="nftables");
+        m_dialog->nft_ct_states->setVisible(platform=="nftables");
+        m_dialog->nft_ct_states_negated->setVisible(platform=="nftables");
+        if (platform=="nftables")
+        {
+            QStringList ctStatesMapping;
+            ctStatesMapping.push_back(QObject::tr("Default (stateful rules match ct state new)"));
+            ctStatesMapping.push_back("");
+            ctStatesMapping.push_back(QObject::tr("ct state new"));
+            ctStatesMapping.push_back("new");
+            ctStatesMapping.push_back(QObject::tr("ct state established"));
+            ctStatesMapping.push_back("established");
+            ctStatesMapping.push_back(QObject::tr("ct state { established, related }"));
+            ctStatesMapping.push_back("established,related");
+            ctStatesMapping.push_back(QObject::tr("ct state related"));
+            ctStatesMapping.push_back("related");
+            ctStatesMapping.push_back(QObject::tr("ct state invalid"));
+            ctStatesMapping.push_back("invalid");
+            ctStatesMapping.push_back(QObject::tr("ct state untracked"));
+            ctStatesMapping.push_back("untracked");
+            data.registerOption(m_dialog->nft_ct_states, ropt,
+                                "ct_states", ctStatesMapping);
+            data.registerOption(m_dialog->nft_ct_states_negated, ropt,
+                                "ct_states_negated");
+        }
+
         FWObject *o = policy_rule->getTagObject();
         m_dialog->iptTagDropArea->setObject(o);
         m_dialog->iptTagDropArea->update();
