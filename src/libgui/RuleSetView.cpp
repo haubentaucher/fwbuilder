@@ -174,7 +174,21 @@ void RuleSetView::init()
      * RuleSetViewDelegate when I paint individual cells.
      */
     QPalette updated_palette = palette();
+
+    /*
+     * The rule set view paints group header rows and cell borders with
+     * hard-coded light colors ("lightgray", "silver"). Under dark
+     * desktop themes (e.g. macOS dark mode) the platform palette makes
+     * the remaining background dark and the text unreadable. Keep the
+     * rule table in the classic light scheme regardless of the desktop
+     * theme, so text always stays readable.
+     */
+    updated_palette.setColor(QPalette::Base, QColor(Qt::white));
+    updated_palette.setColor(QPalette::AlternateBase, QColor(Qt::white));
+    updated_palette.setColor(QPalette::Text, QColor(Qt::black));
+    updated_palette.setColor(QPalette::WindowText, QColor(Qt::black));
     updated_palette.setColor(QPalette::Highlight, QColor("silver"));
+    updated_palette.setColor(QPalette::HighlightedText, QColor(Qt::black));
     setPalette(updated_palette);
 
 
